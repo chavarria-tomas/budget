@@ -28,8 +28,12 @@ describe('pinLock', () => {
   it('never stores the PIN in plaintext', async () => {
     await setPin(db, '4242');
     const allMeta = await db.meta.toArray();
-    const serialized = JSON.stringify(allMeta);
-    expect(serialized).not.toContain('4242');
+    // A substring check against the hex hash/salt would be flaky — a 4-digit run can
+    // show up in random hex by coincidence. The real invariant is that no stored field
+    // is the raw PIN itself.
+    for (const record of allMeta) {
+      expect(record.value).not.toBe('4242');
+    }
   });
 
   it('rejects any PIN once cleared', async () => {

@@ -1,11 +1,11 @@
 // Public OAuth client identifier — not a secret, safe to embed in client-side code
 // (the whole point of a browser/SPA OAuth client is that it has no client secret).
-const CLIENT_ID = '95509109816-hr7b214ueamacg2gdkrfesp3ptfdakie.apps.googleusercontent.com';
-// drive.file is narrow (only files this app itself creates) — added for the weekly
-// backup feature, which needs to delete its own old backup spreadsheets to keep the
-// rolling 4-week window. It does NOT need to (and never is used to) touch the main
-// spreadsheet, which predates this scope and was never granted Drive-level access.
-const SCOPE = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file';
+export const CLIENT_ID = '95509109816-hr7b214ueamacg2gdkrfesp3ptfdakie.apps.googleusercontent.com';
+// drive.file only — the app can see/manage a spreadsheet only once it either created
+// that file itself (the "create new" flow) or the user explicitly selected it through
+// Google's own Picker UI (the "connect existing" flow, see googlePicker.ts). Pasting a
+// raw spreadsheet ID would NOT satisfy this, which is why that flow was replaced.
+const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const TOKEN_SAFETY_MARGIN_MS = 60_000;
 
 interface TokenResponse {
@@ -16,6 +16,28 @@ interface TokenResponse {
 
 interface TokenClient {
   requestAccessToken(overrides?: { prompt?: string }): void;
+}
+
+interface PickerView {
+  setMimeTypes(mimeTypes: string): PickerView;
+}
+
+interface PickerResponse {
+  action: string;
+  docs?: { id: string }[];
+}
+
+interface PickerInstance {
+  setVisible(visible: boolean): void;
+}
+
+interface PickerBuilder {
+  addView(view: PickerView): PickerBuilder;
+  setOAuthToken(token: string): PickerBuilder;
+  setDeveloperKey(key: string): PickerBuilder;
+  setAppId(appId: string): PickerBuilder;
+  setCallback(callback: (data: PickerResponse) => void): PickerBuilder;
+  build(): PickerInstance;
 }
 
 declare global {
@@ -31,6 +53,15 @@ declare global {
           }): TokenClient;
         };
       };
+      picker?: {
+        PickerBuilder: new () => PickerBuilder;
+        DocsView: new (viewId?: string) => PickerView;
+        ViewId: { SPREADSHEETS: string };
+        Action: { PICKED: string; CANCEL: string };
+      };
+    };
+    gapi?: {
+      load(api: string, callback: () => void): void;
     };
   }
 }

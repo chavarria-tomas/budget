@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { db } from '../../core/db';
 import { useSyncStatus } from '../../core/sync/useSyncStatus';
 import { connectNew, connectExisting, disconnect, syncNow, backupNow } from '../../core/sync/syncEngine';
 import { getAccessToken } from '../../core/sync/googleAuth';
+import { pickSpreadsheet } from '../../core/sync/googlePicker';
 import { runCompaction } from '../../core/compaction/compactionEngine';
 
 function formatTimestamp(ms: number | null): string {
@@ -12,8 +13,6 @@ function formatTimestamp(ms: number | null): string {
 
 export default function SyncSettings() {
   const status = useSyncStatus();
-  const [mode, setMode] = useState<'view' | 'connect-existing'>('view');
-  const [spreadsheetId, setSpreadsheetId] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [compacting, setCompacting] = useState(false);
   const [compactionMessage, setCompactionMessage] = useState<string | null>(null);
@@ -31,14 +30,18 @@ export default function SyncSettings() {
     }
   }
 
-  async function handleConnectExisting(e: FormEvent) {
-    e.preventDefault();
+  // Picking the file through Google's own UI is what grants this app drive.file-level
+  // access to it — pasting a raw spreadsheet ID can no longer work now that the broad
+  // `spreadsheets` scope is gone.
+  async function handleConnectExisting() {
     setConnecting(true);
     setError(null);
     try {
-      await connectExisting(db, spreadsheetId.trim());
-      setMode('view');
-      setSpreadsheetId('');
+      const token = await getAccessToken({ interactive: true });
+      const fileId = await pickSpreadsheet(token);
+      if (fileId) {
+        await connectExisting(db, fileId);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to connect');
     } finally {
@@ -70,38 +73,15 @@ export default function SyncSettings() {
     <div>
       <h2>Google Sheets sync</h2>
 
-      {!status.connected && mode === 'view' && (
+      {!status.connected && (
         <div className="field-row">
           <button type="button" onClick={handleConnectNew} disabled={connecting}>
             Create a new Budget spreadsheet
           </button>
-          <button type="button" onClick={() => setMode('connect-existing')} disabled={connecting}>
+          <button type="button" onClick={() => void handleConnectExisting()} disabled={connecting}>
             Connect to an existing spreadsheet
           </button>
         </div>
-      )}
-
-      {!status.connected && mode === 'connect-existing' && (
-        <form onSubmit={handleConnectExisting} className="scenario-form">
-          <div className="field-row">
-            <label htmlFor="spreadsheet-id">Spreadsheet ID</label>
-            <input
-              id="spreadsheet-id"
-              type="text"
-              value={spreadsheetId}
-              onChange={(e) => setSpreadsheetId(e.target.value)}
-              placeholder="from the sheet's URL: .../d/<this part>/edit"
-            />
-          </div>
-          <div className="field-row">
-            <button type="submit" disabled={connecting || !spreadsheetId.trim()}>
-              Connect
-            </button>
-            <button type="button" onClick={() => setMode('view')} disabled={connecting}>
-              Cancel
-            </button>
-          </div>
-        </form>
       )}
 
       {status.connected && (
