@@ -34,8 +34,15 @@ export default function TransactionForm({ editing, categoryNameById, onDone }: T
   const [date, setDate] = useState(editing?.date ?? todayISO());
   const [payee, setPayee] = useState(editing?.payee ?? '');
   const [notes, setNotes] = useState(editing?.notes ?? '');
-  const [amount, setAmount] = useState(editing ? String(editing.amountOriginal) : '');
+  const [amount, setAmount] = useState(editing ? String(Math.abs(editing.amountOriginal)) : '');
+  // Money out is the common case (an expense); money in (income) is the exception,
+  // so the toggle defaults to 'out' and the amount field always holds a magnitude.
+  const [direction, setDirection] = useState<'out' | 'in'>(
+    editing ? (editing.amountOriginal < 0 ? 'out' : 'in') : 'out',
+  );
   const [currency, setCurrency] = useState(editing?.currency ?? 'USD');
+  // Transfers are rare, so they start collapsed behind a secondary toggle rather than
+  // a checkbox sitting in the main flow of every transaction.
   const [isTransfer, setIsTransfer] = useState(editing?.isTransfer ?? false);
   const [transferAccountId, setTransferAccountId] = useState(
     editing?.transferAccountId ?? TRANSFER_TARGETS[0].id,
@@ -49,10 +56,12 @@ export default function TransactionForm({ editing, categoryNameById, onDone }: T
       return editing.splits.map((s) => ({
         key: crypto.randomUUID(),
         categoryName: categoryNameById.get(s.categoryId) ?? '',
-        amount: String(s.amountOriginal),
+        amount: String(Math.abs(s.amountOriginal)),
       }));
     }
-    return [{ key: crypto.randomUUID(), categoryName: '', amount: editing ? String(editing.amountOriginal) : '' }];
+    return [
+      { key: crypto.randomUUID(), categoryName: '', amount: editing ? String(Math.abs(editing.amountOriginal)) : '' },
+    ];
   });
   // Auto-sync the single split's amount to the total while there's only one row —
   // the moment a second split is added, allocation becomes the user's job.
@@ -87,34 +96,32 @@ export default function TransactionForm({ editing, categoryNameById, onDone }: T
     if (categoryName) setSplits([{ ...splits[0], categoryName }]);
   }
 
-  const splitTotal = splits.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
-  const totalAmount = Number(amount) || 0;
+  const splitTotal = splits.reduce((sum, s) => sum + Math.abs(Number(s.amount) || 0), 0);
+  const totalAmount = Math.abs(Number(amount) || 0);
   const showAllocationHint = splits.length > 1;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
 
-    const amountOriginal = Number(amount);
-    if (!Number.isFinite(amountOriginal) || amountOriginal === 0) {
+    const magnitude = Math.abs(Number(amount));
+    if (!Number.isFinite(magnitude) || magnitude === 0) {
       setError('Enter a non-zero amount.');
       return;
     }
-    if (splits.some((s) => !s.categoryName.trim())) {
-      setError('Pick or create a category for every split.');
-      return;
-    }
-    if (splits.length > 1 && !centsEqual(splitTotal, amountOriginal)) {
+    const sign = direction === 'out' ? -1 : 1;
+    const amountOriginal = magnitude * sign;
+    if (splits.length > 1 && !centsEqual(splitTotal, magnitude)) {
       setError(
-        `Splits must add up to the transaction total ($${amountOriginal.toFixed(2)}) — currently $${splitTotal.toFixed(2)}.`,
+        `Splits must add up to the transaction total ($${magnitude.toFixed(2)}) — currently $${splitTotal.toFixed(2)}.`,
       );
       return;
     }
 
     const resolvedSplits = await Promise.all(
       splits.map(async (s) => ({
-        categoryId: await getOrCreateCategory(db, s.categoryName),
-        amountOriginal: splits.length === 1 ? amountOriginal : Number(s.amount),
+        categoryId: await getOrCreateCategory(db, s.categoryName.trim() || 'Uncategorized'),
+        amountOriginal: splits.length === 1 ? amountOriginal : Math.abs(Number(s.amount)) * sign,
       })),
     );
 
@@ -144,17 +151,32 @@ export default function TransactionForm({ editing, categoryNameById, onDone }: T
         <input id="tx-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
       </div>
 
-      <div className="field-row">
-        <label htmlFor="tx-amount">
-          Amount <span className="hint">(negative for money out)</span>
+      <div className="field-row direction-toggle" role="radiogroup" aria-label="Money direction">
+        <label className={direction === 'out' ? 'direction-option-selected' : 'direction-option'}>
+          <input
+            type="radio"
+            name="tx-direction"
+            checked={direction === 'out'}
+            onChange={() => setDirection('out')}
+          />
+          Money out
         </label>
+        <label className={direction === 'in' ? 'direction-option-selected' : 'direction-option'}>
+          <input type="radio" name="tx-direction" checked={direction === 'in'} onChange={() => setDirection('in')} />
+          Money in
+        </label>
+      </div>
+
+      <div className="field-row">
+        <label htmlFor="tx-amount">Amount</label>
         <input
           id="tx-amount"
           type="number"
           step="0.01"
+          min="0"
           value={amount}
           onChange={(e) => handleAmountChange(e.target.value)}
-          placeholder="-42.50"
+          placeholder="42.50"
           required
         />
         <input
@@ -220,23 +242,25 @@ export default function TransactionForm({ editing, categoryNameById, onDone }: T
         <input id="tx-notes" type="text" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
 
-      <div className="field-row checkbox-row">
-        <label>
-          <input
-            type="checkbox"
-            checked={isTransfer}
-            onChange={(e) => setIsTransfer(e.target.checked)}
-          />
-          This is a transfer to/from Stocks or 401k
-        </label>
-        {isTransfer && (
-          <select value={transferAccountId} onChange={(e) => setTransferAccountId(e.target.value)}>
-            {TRANSFER_TARGETS.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+      <div className="field-row">
+        {isTransfer ? (
+          <>
+            <select value={transferAccountId} onChange={(e) => setTransferAccountId(e.target.value)}>
+              {TRANSFER_TARGETS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            <span className="hint">transfer</span>
+            <button type="button" onClick={() => setIsTransfer(false)} aria-label="Remove transfer">
+              ✕
+            </button>
+          </>
+        ) : (
+          <button type="button" className="secondary-link" onClick={() => setIsTransfer(true)}>
+            + This is a transfer to/from Stocks or 401k instead
+          </button>
         )}
       </div>
 

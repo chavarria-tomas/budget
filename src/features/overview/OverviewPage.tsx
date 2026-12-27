@@ -19,6 +19,7 @@ function money(n: number): string {
 
 export default function OverviewPage() {
   const [editing, setEditing] = useState<Transaction | undefined>(undefined);
+  const [showForm, setShowForm] = useState(false);
 
   const transactions = useLiveQuery(() => db.transactions.orderBy('date').reverse().toArray(), [], []);
   const snapshots = useLiveQuery(() => db.balanceSnapshots.toArray(), [], []);
@@ -52,15 +53,26 @@ export default function OverviewPage() {
 
   function handleEdit(tx: Transaction) {
     setEditing(tx);
+    setShowForm(true);
   }
 
   function handleDone() {
     setEditing(undefined);
+    setShowForm(false);
   }
 
   return (
     <div>
-      <h1>Overview</h1>
+      <div className="page-header-row">
+        <h1>Overview</h1>
+        {!showForm && (
+          <button type="button" className="primary-cta" onClick={() => setShowForm(true)}>
+            + Add transaction
+          </button>
+        )}
+      </div>
+
+      {showForm && <TransactionForm editing={editing} categoryNameById={categoryNameById} onDone={handleDone} />}
 
       <div className="tile-row">
         <div className="tile">
@@ -105,7 +117,6 @@ export default function OverviewPage() {
 
         <div>
           <h2>Recent activity</h2>
-          {editing && <TransactionForm editing={editing} categoryNameById={categoryNameById} onDone={handleDone} />}
           <TransactionList transactions={recentTransactions} categoryNameById={categoryNameById} onEdit={handleEdit} />
           <p>
             <Link to="/transactions">All transactions →</Link>
