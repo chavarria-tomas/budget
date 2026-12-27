@@ -1,0 +1,255 @@
+import { useState, type FormEvent } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../../core/db';
+import { todayISO } from '../../core/period';
+import { getOrCreateCategory } from '../categories/api';
+import CategoryPicker from '../categories/CategoryPicker';
+import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
+import { createTransaction, updateTransaction, type TransactionFormInput } from './api';
+import { suggestCategoryForPayee } from './suggestCategory';
+import type { Transaction } from './types';
+
+const TRANSFER_TARGETS = [
+  { id: STOCKS_ACCOUNT_ID, label: 'Stocks' },
+  { id: ACCOUNT_401K_ID, label: '401k' },
+];
+
+interface SplitRow {
+  key: string;
+  categoryName: string;
+  amount: string;
+}
+
+function centsEqual(a: number, b: number): boolean {
+  return Math.round(a * 100) === Math.round(b * 100);
+}
+
+interface TransactionFormProps {
+  editing?: Transaction;
+  categoryNameById: Map<string, string>;
+  onDone: () => void;
+}
+
+export default function TransactionForm({ editing, categoryNameById, onDone }: TransactionFormProps) {
+  const [date, setDate] = useState(editing?.date ?? todayISO());
+  const [payee, setPayee] = useState(editing?.payee ?? '');
+  const [notes, setNotes] = useState(editing?.notes ?? '');
+  const [amount, setAmount] = useState(editing ? String(editing.amountOriginal) : '');
+  const [currency, setCurrency] = useState(editing?.currency ?? 'USD');
+  const [isTransfer, setIsTransfer] = useState(editing?.isTransfer ?? false);
+  const [transferAccountId, setTransferAccountId] = useState(
+    editing?.transferAccountId ?? TRANSFER_TARGETS[0].id,
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  const allTransactions = useLiveQuery(() => db.transactions.toArray(), [], []);
+
+  const [splits, setSplits] = useState<SplitRow[]>(() => {
+    if (editing && editing.splits.length > 0) {
+      return editing.splits.map((s) => ({
+        key: crypto.randomUUID(),
+        categoryName: categoryNameById.get(s.categoryId) ?? '',
+        amount: String(s.amountOriginal),
+      }));
+    }
+    return [{ key: crypto.randomUUID(), categoryName: '', amount: editing ? String(editing.amountOriginal) : '' }];
+  });
+  // Auto-sync the single split's amount to the total while there's only one row —
+  // the moment a second split is added, allocation becomes the user's job.
+  const [autoSync, setAutoSync] = useState(splits.length === 1);
+
+  function handleAmountChange(next: string) {
+    setAmount(next);
+    if (autoSync && splits.length === 1) {
+      setSplits([{ ...splits[0], amount: next }]);
+    }
+  }
+
+  function updateSplit(index: number, patch: Partial<SplitRow>) {
+    setSplits(splits.map((s, i) => (i === index ? { ...s, ...patch } : s)));
+  }
+
+  function addSplit() {
+    setAutoSync(false);
+    setSplits([...splits, { key: crypto.randomUUID(), categoryName: '', amount: '0' }]);
+  }
+
+  function removeSplit(index: number) {
+    setSplits(splits.filter((_, i) => i !== index));
+  }
+
+  // Suggest a category from the last time this payee was used — only when there's a
+  // single, still-empty split, so it never clobbers something the user already picked.
+  function handlePayeeBlur() {
+    if (editing || splits.length !== 1 || splits[0].categoryName.trim()) return;
+    const categoryId = suggestCategoryForPayee(allTransactions ?? [], payee);
+    const categoryName = categoryId ? categoryNameById.get(categoryId) : undefined;
+    if (categoryName) setSplits([{ ...splits[0], categoryName }]);
+  }
+
+  const splitTotal = splits.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+  const totalAmount = Number(amount) || 0;
+  const showAllocationHint = splits.length > 1;
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    const amountOriginal = Number(amount);
+    if (!Number.isFinite(amountOriginal) || amountOriginal === 0) {
+      setError('Enter a non-zero amount.');
+      return;
+    }
+    if (splits.some((s) => !s.categoryName.trim())) {
+      setError('Pick or create a category for every split.');
+      return;
+    }
+    if (splits.length > 1 && !centsEqual(splitTotal, amountOriginal)) {
+      setError(
+        `Splits must add up to the transaction total ($${amountOriginal.toFixed(2)}) — currently $${splitTotal.toFixed(2)}.`,
+      );
+      return;
+    }
+
+    const resolvedSplits = await Promise.all(
+      splits.map(async (s) => ({
+        categoryId: await getOrCreateCategory(db, s.categoryName),
+        amountOriginal: splits.length === 1 ? amountOriginal : Number(s.amount),
+      })),
+    );
+
+    const input: TransactionFormInput = {
+      date,
+      payee: payee || undefined,
+      notes: notes || undefined,
+      amountOriginal,
+      currency: currency.trim().toUpperCase() || 'USD',
+      splits: resolvedSplits,
+      isTransfer,
+      transferAccountId: isTransfer ? transferAccountId : undefined,
+    };
+
+    if (editing) {
+      await updateTransaction(db, editing.id, input);
+    } else {
+      await createTransaction(db, input);
+    }
+    onDone();
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="transaction-form">
+      <div className="field-row">
+        <label htmlFor="tx-date">Date</label>
+        <input id="tx-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      </div>
+
+      <div className="field-row">
+        <label htmlFor="tx-amount">
+          Amount <span className="hint">(negative for money out)</span>
+        </label>
+        <input
+          id="tx-amount"
+          type="number"
+          step="0.01"
+          value={amount}
+          onChange={(e) => handleAmountChange(e.target.value)}
+          placeholder="-42.50"
+          required
+        />
+        <input
+          id="tx-currency"
+          type="text"
+          value={currency}
+          onChange={(e) => setCurrency(e.target.value)}
+          maxLength={3}
+          className="currency-input"
+          aria-label="Currency"
+        />
+      </div>
+
+      <div className="splits">
+        {splits.map((split, i) => (
+          <div className="field-row split-row" key={split.key}>
+            <label htmlFor={`tx-category-${i}`}>{i === 0 ? 'Category' : ''}</label>
+            <CategoryPicker
+              id={`tx-category-${i}`}
+              value={split.categoryName}
+              onChange={(name) => updateSplit(i, { categoryName: name })}
+            />
+            {splits.length > 1 && (
+              <input
+                type="number"
+                step="0.01"
+                value={split.amount}
+                onChange={(e) => updateSplit(i, { amount: e.target.value })}
+                aria-label={`Split ${i + 1} amount`}
+                className="split-amount-input"
+              />
+            )}
+            {splits.length > 1 && (
+              <button type="button" onClick={() => removeSplit(i)} aria-label="Remove split">
+                ✕
+              </button>
+            )}
+          </div>
+        ))}
+        <button type="button" onClick={addSplit}>
+          + Split across another category
+        </button>
+        {showAllocationHint && (
+          <p className={centsEqual(splitTotal, totalAmount) ? 'hint' : 'form-error'}>
+            Allocated ${splitTotal.toFixed(2)} of ${totalAmount.toFixed(2)}
+          </p>
+        )}
+      </div>
+
+      <div className="field-row">
+        <label htmlFor="tx-payee">Payee</label>
+        <input
+          id="tx-payee"
+          type="text"
+          value={payee}
+          onChange={(e) => setPayee(e.target.value)}
+          onBlur={handlePayeeBlur}
+        />
+      </div>
+
+      <div className="field-row">
+        <label htmlFor="tx-notes">Notes</label>
+        <input id="tx-notes" type="text" value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </div>
+
+      <div className="field-row checkbox-row">
+        <label>
+          <input
+            type="checkbox"
+            checked={isTransfer}
+            onChange={(e) => setIsTransfer(e.target.checked)}
+          />
+          This is a transfer to/from Stocks or 401k
+        </label>
+        {isTransfer && (
+          <select value={transferAccountId} onChange={(e) => setTransferAccountId(e.target.value)}>
+            {TRANSFER_TARGETS.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      {error && <p className="form-error">{error}</p>}
+
+      <div className="field-row">
+        <button type="submit">{editing ? 'Save changes' : 'Add transaction'}</button>
+        {editing && (
+          <button type="button" onClick={onDone}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

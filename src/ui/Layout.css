@@ -1,0 +1,101 @@
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.app-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+  flex-shrink: 0;
+  padding: 1.5rem 1rem;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+}
+
+.app-nav-brand {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  color: var(--ink);
+}
+
+.app-sidebar ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.app-sidebar a {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  color: var(--ink-muted);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.app-sidebar a:hover {
+  color: var(--ink);
+  background: var(--surface-raised);
+}
+
+.app-sidebar a.active {
+  color: var(--accent);
+  background: var(--surface-raised);
+  font-weight: 500;
+}
+
+.app-content {
+  flex: 1;
+  padding: 2rem;
+  max-width: 1080px;
+  min-width: 0;
+}
+
+.app-tabbar {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .app-shell {
+    flex-direction: column;
+  }
+
+  .app-sidebar {
+    display: none;
+  }
+
+  .app-content {
+    padding: 1rem 1rem 5rem; /* leave room above the fixed bottom tab bar */
+    max-width: none;
+  }
+
+  .app-tabbar {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
+  .app-tabbar a {
+    flex: 1;
+    text-align: center;
+    text-decoration: none;
+    color: var(--ink-muted);
+    font-size: 0.72rem;
+    font-weight: 500;
+    padding: 0.6rem 0.2rem;
+  }
+
+  .app-tabbar a.active {
+    color: var(--accent);
+  }
+}

@@ -1,0 +1,60 @@
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../../core/db';
+import { currentPeriod } from '../../core/period';
+import { computeNetWorthSeries } from './netWorth';
+import { computeSpendingTreemap } from './treemap';
+import { computeCategoryFlowSankey } from './sankey';
+import NetWorthChart from './NetWorthChart';
+import SpendingTreemap from './SpendingTreemap';
+import CategoryFlowSankey from './CategoryFlowSankey';
+import type { Transaction } from '../transactions/types';
+
+type RangeOption = 'month' | 'year' | 'all';
+
+function filterByRange(transactions: Transaction[], range: RangeOption): Transaction[] {
+  if (range === 'all') return transactions;
+  const prefix = range === 'month' ? currentPeriod() : currentPeriod().slice(0, 4);
+  return transactions.filter((t) => t.date.startsWith(prefix));
+}
+
+export default function ReportsPage() {
+  const [range, setRange] = useState<RangeOption>('month');
+
+  const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
+  const snapshots = useLiveQuery(() => db.balanceSnapshots.toArray(), [], []);
+  const categories = useLiveQuery(() => db.categories.toArray(), [], []);
+  const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
+
+  const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]));
+  const accountNameById = new Map((accounts ?? []).map((a) => [a.id, a.name]));
+
+  const netWorthSeries = computeNetWorthSeries(transactions ?? [], snapshots ?? []);
+  const scopedTransactions = filterByRange(transactions ?? [], range);
+  const treemapData = computeSpendingTreemap(scopedTransactions, categoryNameById);
+  const sankeyData = computeCategoryFlowSankey(scopedTransactions, categoryNameById, accountNameById);
+
+  return (
+    <div>
+      <h1>Reports</h1>
+
+      <h2>Net worth over time</h2>
+      <NetWorthChart data={netWorthSeries} />
+
+      <div className="field-row">
+        <label htmlFor="report-range">Range</label>
+        <select id="report-range" value={range} onChange={(e) => setRange(e.target.value as RangeOption)}>
+          <option value="month">This month</option>
+          <option value="year">This year</option>
+          <option value="all">All time</option>
+        </select>
+      </div>
+
+      <h2>Spending by category</h2>
+      <SpendingTreemap data={treemapData} />
+
+      <h2>Money flow</h2>
+      <CategoryFlowSankey data={sankeyData} />
+    </div>
+  );
+}

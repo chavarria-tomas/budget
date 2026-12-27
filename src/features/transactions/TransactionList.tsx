@@ -1,0 +1,73 @@
+import type { Transaction } from './types';
+import { deleteTransaction, confirmTransaction, retryFxForTransaction, markFxOriginalOnly } from './api';
+import { db } from '../../core/db';
+import { colorForCategory } from '../categories/categoryColor';
+
+interface TransactionListProps {
+  transactions: Transaction[];
+  categoryNameById: Map<string, string>;
+  onEdit: (tx: Transaction) => void;
+}
+
+function formatAmount(tx: Transaction): string {
+  const sign = tx.amountOriginal < 0 ? '-' : '';
+  return `${sign}${Math.abs(tx.amountOriginal).toFixed(2)} ${tx.currency}`;
+}
+
+export default function TransactionList({ transactions, categoryNameById, onEdit }: TransactionListProps) {
+  if (transactions.length === 0) {
+    return <p>No transactions match — try adjusting the filters, or add a new one above.</p>;
+  }
+
+  return (
+    <div className="card-list">
+      {transactions.map((tx) => {
+        const primaryCategoryId = tx.splits[0]?.categoryId;
+        const categoryName =
+          tx.splits.length > 0
+            ? tx.splits.map((s) => categoryNameById.get(s.categoryId) ?? '—').join(', ')
+            : '—';
+        return (
+          <div className="card-row" key={tx.id}>
+            <div className="cat-dot" style={{ background: primaryCategoryId ? colorForCategory(primaryCategoryId) : 'var(--ink-faint)' }} />
+            <div className="meta">
+              <div className="payee">{tx.payee || categoryName}</div>
+              <div className="sub">
+                {categoryName} · {tx.date}
+                {tx.isTransfer && <span className="badge">transfer</span>}
+                {tx.fxStatus === 'pending' && <span className="badge badge-warn">fx pending</span>}
+                {tx.needsConfirmation && <span className="badge badge-warn">needs confirmation</span>}
+              </div>
+            </div>
+            <div className={`amount tabular ${tx.amountOriginal < 0 ? 'amount-negative' : 'amount-positive'}`}>
+              {formatAmount(tx)}
+            </div>
+            <div className="actions">
+              {tx.needsConfirmation && (
+                <button type="button" onClick={() => confirmTransaction(db, tx.id)}>
+                  Confirm
+                </button>
+              )}
+              {tx.fxStatus === 'pending' && (
+                <>
+                  <button type="button" onClick={() => retryFxForTransaction(db, tx.id)}>
+                    Retry fx
+                  </button>
+                  <button type="button" onClick={() => markFxOriginalOnly(db, tx.id)}>
+                    Keep original
+                  </button>
+                </>
+              )}
+              <button type="button" onClick={() => onEdit(tx)}>
+                Edit
+              </button>
+              <button type="button" onClick={() => deleteTransaction(db, tx.id)}>
+                Delete
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

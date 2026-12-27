@@ -1,0 +1,503 @@
+/* Deliberate single dark world (Zenburn-derived) — the chosen direction was a
+   specific muted-pastel-on-dark palette, not a light/dark pair, so colors are
+   painted explicitly rather than branching on prefers-color-scheme. */
+:root {
+  --bg:             #2b2b2b;
+  --surface:        #383838;
+  --surface-raised: #454545;
+  --border:         #525252;
+  --ink:            #dcdccc;
+  --ink-muted:      #9fafa0;
+  --ink-faint:      #7a8a7c;
+  --accent:         #8cd0d3;
+  --accent-dim:     #5fa3a6;
+  --positive:       #9fc28f;
+  --negative:       #d99a9a;
+  --warning:        #e0cf9f;
+
+  --font-ui:   "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
+
+  font: 16px/1.5 var(--font-ui);
+  color-scheme: dark;
+  color: var(--ink);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  background: var(--bg);
+}
+
+#root {
+  min-height: 100svh;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+button, select, input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent-dim);
+}
+
+input[type="text"],
+input[type="number"],
+input[type="date"],
+select {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.field-row label {
+  min-width: 90px;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+.field-row .hint {
+  font-weight: normal;
+  font-size: 0.8em;
+  color: var(--ink-faint);
+}
+
+.currency-input {
+  width: 4.5em;
+  text-transform: uppercase;
+}
+
+.checkbox-row {
+  flex-wrap: wrap;
+}
+
+.splits {
+  margin-bottom: 0.75rem;
+}
+
+.split-row {
+  margin-bottom: 0.4rem;
+}
+
+.split-amount-input {
+  width: 6em;
+}
+
+.form-error {
+  color: var(--negative);
+}
+
+.period-switcher {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.envelope-table,
+.recurring-table,
+.transaction-table,
+.scenario-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 1rem;
+}
+
+.envelope-table th,
+.envelope-table td,
+.recurring-table th,
+.recurring-table td,
+.transaction-table th,
+.transaction-table td,
+.scenario-table th,
+.scenario-table td {
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.envelope-table th,
+.recurring-table th,
+.transaction-table th,
+.scenario-table th {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+
+.inactive-row {
+  opacity: 0.6;
+}
+
+.interval-input {
+  width: 4em;
+}
+
+.upcoming-timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.5rem;
+}
+
+.upcoming-timeline li {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.transaction-form,
+.balance-snapshot-form,
+.envelope-form,
+.recurring-form,
+.scenario-form {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+  max-width: 480px;
+}
+
+.amount-negative {
+  color: var(--negative);
+}
+
+.amount-positive {
+  color: var(--positive);
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  background: rgba(159, 175, 160, 0.18);
+  color: var(--ink-muted);
+}
+
+.badge-warn {
+  background: rgba(224, 207, 159, 0.18);
+  color: var(--warning);
+}
+
+.projection-summary {
+  display: flex;
+  gap: 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.projection-figure {
+  font-size: 1.75rem;
+  font-weight: 600;
+  font-family: var(--font-data);
+}
+
+.coast-fire-list {
+  margin-bottom: 1.5rem;
+}
+
+.sparkline {
+  vertical-align: middle;
+  margin-left: 0.5rem;
+}
+
+.account-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.account-list li {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 0.75rem 1rem;
+}
+
+/* ---- Cards (Transactions, recent-activity) -------------------------- */
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.card-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.cat-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.card-row .meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-row .payee {
+  font-weight: 500;
+  font-size: 0.92rem;
+}
+
+.card-row .sub {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  margin-top: 0.1rem;
+}
+
+.card-row .amount {
+  font-size: 0.95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+a.card-row {
+  text-decoration: none;
+  color: inherit;
+}
+
+a.card-row:hover {
+  border-color: var(--accent-dim);
+}
+
+.card-row .actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.summary-bar {
+  display: flex;
+  gap: 2rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  margin-bottom: 1.25rem;
+}
+
+.summary-bar .stat-label {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.summary-bar .stat-value {
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin-top: 0.15rem;
+  font-family: var(--font-data);
+}
+
+/* ---- Stat tiles (Overview) ------------------------------------------ */
+.tile-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.5rem;
+}
+
+.tile {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+}
+
+.tile .label {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.tile .value {
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin: 0.2rem 0 0.5rem;
+  font-family: var(--font-data);
+}
+
+/* ---- Progress bars (Envelopes) --------------------------------------- */
+.envelope-row {
+  margin-bottom: 0.9rem;
+}
+
+.envelope-row .top-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  margin-bottom: 0.3rem;
+}
+
+.envelope-row .cat-name {
+  font-weight: 500;
+}
+
+.bar-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+
+.envelope-row .detail-line {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.3rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .dash-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Filter bar (Transactions) --------------------------------------- */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  align-items: center;
+}
+
+.filter-bar input,
+.filter-bar select {
+  font-size: 0.85rem;
+}
+
+.filter-bar .filter-search {
+  flex: 1;
+  min-width: 10rem;
+}
+
+/* ---- PIN lock gate ----------------------------------------------------- */
+.pin-gate {
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+
+.pin-gate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 280px;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.pin-gate-form h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.pin-gate-form input {
+  font-size: 1.2rem;
+  text-align: center;
+  letter-spacing: 0.3em;
+}
+
+/* ---- Update banner --------------------------------------------------- */
+.update-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--accent-dim);
+  color: #11211f;
+  font-size: 0.85rem;
+}
+
+.update-banner button {
+  background: var(--ink);
+  color: var(--bg);
+  border: none;
+}
+

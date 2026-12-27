@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../../core/db';
+import BalanceSnapshotForm from './BalanceSnapshotForm';
+import type { Account } from './types';
+
+const DISPLAY_ORDER: Account['type'][] = ['debit', 'stocks', '401k'];
+
+export default function AccountsPage() {
+  const accounts = useLiveQuery(
+    () => db.accounts.toArray().then((all) => all.sort((a, b) => DISPLAY_ORDER.indexOf(a.type) - DISPLAY_ORDER.indexOf(b.type))),
+    [],
+    [],
+  );
+  const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
+  const snapshots = useLiveQuery(() => db.balanceSnapshots.toArray(), [], []);
+  const [snapshotFormFor, setSnapshotFormFor] = useState<string | null>(null);
+
+  function debitBalance(): { amount: number; pendingCount: number } {
+    let amount = 0;
+    let pendingCount = 0;
+    for (const tx of transactions ?? []) {
+      if (tx.amountUsd === null) {
+        if (tx.fxStatus === 'pending') pendingCount += 1;
+        // 'original-only' is a deliberate, permanent exclusion — not awaiting anything
+      } else {
+        amount += tx.amountUsd;
+      }
+    }
+    return { amount, pendingCount };
+  }
+
+  function latestSnapshot(accountId: string) {
+    const forAccount = (snapshots ?? []).filter((s) => s.accountId === accountId);
+    if (forAccount.length === 0) return undefined;
+    return forAccount.reduce((a, b) => (a.date >= b.date ? a : b));
+  }
+
+  return (
+    <div>
+      <h1>Accounts</h1>
+      <ul className="account-list">
+        {(accounts ?? []).map((account) => {
+          if (account.type === 'debit') {
+            const { amount, pendingCount } = debitBalance();
+            return (
+              <li key={account.id}>
+                <strong>{account.name}</strong> — ${amount.toFixed(2)}
+                {pendingCount > 0 && (
+                  <span className="badge badge-warn">{pendingCount} pending fx</span>
+                )}
+              </li>
+            );
+          }
+
+          const snapshot = latestSnapshot(account.id);
+          return (
+            <li key={account.id}>
+              <strong>{account.name}</strong> —{' '}
+              {snapshot ? `$${snapshot.balanceUsd.toFixed(2)} (as of ${snapshot.date})` : 'no balance recorded yet'}
+              <button type="button" onClick={() => setSnapshotFormFor(account.id)}>
+                Record balance
+              </button>
+              {snapshotFormFor === account.id && (
+                <BalanceSnapshotForm accountId={account.id} onDone={() => setSnapshotFormFor(null)} />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
