@@ -63,16 +63,15 @@ export default function OverviewPage() {
 
   return (
     <div>
-      <div className="page-header-row">
-        <h1>Overview</h1>
-        {!showForm && (
-          <button type="button" className="primary-cta" onClick={() => setShowForm(true)}>
-            + Add transaction
-          </button>
-        )}
-      </div>
+      <h1>Overview</h1>
 
       {showForm && <TransactionForm editing={editing} categoryNameById={categoryNameById} onDone={handleDone} />}
+
+      {!showForm && (
+        <button type="button" className="fab" onClick={() => setShowForm(true)} aria-label="Add transaction">
+          +
+        </button>
+      )}
 
       <div className="tile-row">
         <div className="tile">
