@@ -1,0 +1,81 @@
+const SHEETS_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
+
+export class SheetsApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function sheetsFetch(accessToken: string, path: string, init?: RequestInit): Promise<unknown> {
+  const res = await fetch(`${SHEETS_BASE}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      ...init?.headers,
+    },
+  });
+  if (!res.ok) {
+    throw new SheetsApiError(`Sheets API request failed: ${res.status}`, res.status);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+export async function createSpreadsheet(accessToken: string, title: string): Promise<string> {
+  const data = (await sheetsFetch(accessToken, '', {
+    method: 'POST',
+    body: JSON.stringify({
+      properties: { title },
+      sheets: [{ properties: { title: 'Events' } }, { properties: { title: 'Overview' } }],
+    }),
+  })) as { spreadsheetId: string };
+  return data.spreadsheetId;
+}
+
+/** Confirms a spreadsheet exists and is reachable with the current token (used when connecting to an existing one). */
+export async function getSpreadsheetTitle(accessToken: string, spreadsheetId: string): Promise<string> {
+  const data = (await sheetsFetch(accessToken, `/${spreadsheetId}?fields=properties.title`)) as {
+    properties: { title: string };
+  };
+  return data.properties.title;
+}
+
+export async function getValues(accessToken: string, spreadsheetId: string, range: string): Promise<string[][]> {
+  const data = (await sheetsFetch(accessToken, `/${spreadsheetId}/values/${encodeURIComponent(range)}`)) as {
+    values?: string[][];
+  };
+  return data.values ?? [];
+}
+
+export async function appendValues(
+  accessToken: string,
+  spreadsheetId: string,
+  range: string,
+  values: unknown[][],
+): Promise<void> {
+  await sheetsFetch(
+    accessToken,
+    `/${spreadsheetId}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+    { method: 'POST', body: JSON.stringify({ values }) },
+  );
+}
+
+export async function updateValues(
+  accessToken: string,
+  spreadsheetId: string,
+  range: string,
+  values: unknown[][],
+): Promise<void> {
+  await sheetsFetch(accessToken, `/${spreadsheetId}/values/${encodeURIComponent(range)}?valueInputOption=RAW`, {
+    method: 'PUT',
+    body: JSON.stringify({ values }),
+  });
+}
+
+export async function clearValues(accessToken: string, spreadsheetId: string, range: string): Promise<void> {
+  await sheetsFetch(accessToken, `/${spreadsheetId}/values/${encodeURIComponent(range)}:clear`, { method: 'POST' });
+}

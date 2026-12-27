@@ -6,12 +6,14 @@ import { ensureSeedAccounts } from './features/accounts/api';
 import { postDueRecurringRules } from './features/recurring/api';
 import { resolvePendingTransactions } from './features/transactions/api';
 import PinGate from './core/pin/PinGate';
+import { startSyncTriggers } from './core/sync/syncTriggers';
 
 export default function App() {
   useEffect(() => {
     void ensureSeedAccounts(db)
       .then(() => postDueRecurringRules(db))
       .then(() => resolvePendingTransactions(db));
+    return startSyncTriggers(db);
   }, []);
 
   return (

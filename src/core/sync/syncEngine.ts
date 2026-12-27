@@ -1,0 +1,152 @@
+import type { BudgetDB } from '../db/schema';
+import { getAccessToken, clearToken, AuthError } from './googleAuth';
+import { createSpreadsheet, getSpreadsheetTitle } from './sheetsClient';
+import { pushPendingEvents, countPendingEvents } from './pushEngine';
+import { pullNewEvents } from './pullEngine';
+
+export interface SyncStatus {
+  connected: boolean;
+  spreadsheetId: string | null;
+  spreadsheetTitle: string | null;
+  syncing: boolean;
+  lastSyncedAt: number | null;
+  lastError: string | null;
+  pendingCount: number;
+  needsReconnect: boolean; // silent auth failed — only an explicit user click can recover this
+}
+
+const SPREADSHEET_ID_KEY = 'sheetsSpreadsheetId';
+const SPREADSHEET_TITLE_KEY = 'sheetsSpreadsheetTitle';
+const CURSOR_KEY = 'sheetsRowCursor';
+
+let status: SyncStatus = {
+  connected: false,
+  spreadsheetId: null,
+  spreadsheetTitle: null,
+  syncing: false,
+  lastSyncedAt: null,
+  lastError: null,
+  pendingCount: 0,
+  needsReconnect: false,
+};
+
+const listeners = new Set<() => void>();
+
+function setStatus(patch: Partial<SyncStatus>): void {
+  status = { ...status, ...patch };
+  for (const listener of listeners) listener();
+}
+
+export function getSyncStatus(): SyncStatus {
+  return status;
+}
+
+export function subscribeSyncStatus(callback: () => void): () => void {
+  listeners.add(callback);
+  return () => listeners.delete(callback);
+}
+
+/** Exposed for tests — resets the module-level status singleton between cases. */
+export function _resetSyncStatusForTests(): void {
+  status = {
+    connected: false,
+    spreadsheetId: null,
+    spreadsheetTitle: null,
+    syncing: false,
+    lastSyncedAt: null,
+    lastError: null,
+    pendingCount: 0,
+    needsReconnect: false,
+  };
+}
+
+export async function refreshPendingCount(db: BudgetDB): Promise<void> {
+  setStatus({ pendingCount: await countPendingEvents(db) });
+}
+
+/** Call once at app startup — restores connection state from local storage without touching the network. */
+export async function loadConnectionState(db: BudgetDB): Promise<void> {
+  const [idRecord, titleRecord, pendingCount] = await Promise.all([
+    db.meta.get(SPREADSHEET_ID_KEY),
+    db.meta.get(SPREADSHEET_TITLE_KEY),
+    countPendingEvents(db),
+  ]);
+  const spreadsheetId = (idRecord?.value as string | undefined) ?? null;
+  setStatus({
+    connected: spreadsheetId !== null,
+    spreadsheetId,
+    spreadsheetTitle: (titleRecord?.value as string | undefined) ?? null,
+    pendingCount,
+  });
+}
+
+async function finishConnecting(db: BudgetDB, spreadsheetId: string, title: string): Promise<void> {
+  await db.meta.bulkPut([
+    { key: SPREADSHEET_ID_KEY, value: spreadsheetId },
+    { key: SPREADSHEET_TITLE_KEY, value: title },
+  ]);
+  setStatus({ connected: true, spreadsheetId, spreadsheetTitle: title, syncing: false, needsReconnect: false });
+  await syncNow(db, { interactive: false });
+}
+
+/** Creates a brand-new spreadsheet — the first device to set up sync. Must be called from a click handler (interactive OAuth). */
+export async function connectNew(db: BudgetDB, title = 'Budget'): Promise<void> {
+  setStatus({ syncing: true, lastError: null });
+  try {
+    const token = await getAccessToken({ interactive: true });
+    const spreadsheetId = await createSpreadsheet(token, title);
+    await finishConnecting(db, spreadsheetId, title);
+  } catch (err) {
+    setStatus({ syncing: false, lastError: err instanceof Error ? err.message : 'Failed to connect' });
+    throw err;
+  }
+}
+
+/** Connects to a spreadsheet created by a different device — the title fetch doubles as an access check. Must be called from a click handler. */
+export async function connectExisting(db: BudgetDB, spreadsheetId: string): Promise<void> {
+  setStatus({ syncing: true, lastError: null });
+  try {
+    const token = await getAccessToken({ interactive: true });
+    const title = await getSpreadsheetTitle(token, spreadsheetId);
+    await finishConnecting(db, spreadsheetId, title);
+  } catch (err) {
+    setStatus({ syncing: false, lastError: err instanceof Error ? err.message : 'Failed to connect' });
+    throw err;
+  }
+}
+
+export async function disconnect(db: BudgetDB): Promise<void> {
+  await db.meta.bulkDelete([SPREADSHEET_ID_KEY, SPREADSHEET_TITLE_KEY, CURSOR_KEY]);
+  clearToken();
+  setStatus({
+    connected: false,
+    spreadsheetId: null,
+    spreadsheetTitle: null,
+    lastSyncedAt: null,
+    lastError: null,
+    needsReconnect: false,
+  });
+}
+
+/**
+ * Pushes then pulls. Never throws — failures land in `status.lastError`/`needsReconnect`
+ * so background triggers can call this freely without a try/catch at every call site.
+ * `interactive: true` may pop a consent window, so only ever pass it from a real click.
+ */
+export async function syncNow(db: BudgetDB, opts: { interactive: boolean }): Promise<void> {
+  if (!status.spreadsheetId || status.syncing) return;
+  setStatus({ syncing: true, lastError: null });
+  try {
+    const token = await getAccessToken(opts);
+    await pushPendingEvents(db, token, status.spreadsheetId);
+    await pullNewEvents(db, token, status.spreadsheetId);
+    setStatus({ syncing: false, lastSyncedAt: Date.now(), pendingCount: await countPendingEvents(db), needsReconnect: false });
+  } catch (err) {
+    setStatus({
+      syncing: false,
+      pendingCount: await countPendingEvents(db),
+      lastError: err instanceof Error ? err.message : 'Sync failed',
+      needsReconnect: err instanceof AuthError,
+    });
+  }
+}
