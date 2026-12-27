@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { db } from '../../core/db';
 import { useSyncStatus } from '../../core/sync/useSyncStatus';
 import { connectNew, connectExisting, disconnect, syncNow } from '../../core/sync/syncEngine';
+import { getAccessToken } from '../../core/sync/googleAuth';
+import { runCompaction } from '../../core/compaction/compactionEngine';
 
 function formatTimestamp(ms: number | null): string {
   if (ms === null) return 'never';
@@ -13,6 +15,8 @@ export default function SyncSettings() {
   const [mode, setMode] = useState<'view' | 'connect-existing'>('view');
   const [spreadsheetId, setSpreadsheetId] = useState('');
   const [connecting, setConnecting] = useState(false);
+  const [compacting, setCompacting] = useState(false);
+  const [compactionMessage, setCompactionMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleConnectNew() {
@@ -39,6 +43,26 @@ export default function SyncSettings() {
       setError(err instanceof Error ? err.message : 'Failed to connect');
     } finally {
       setConnecting(false);
+    }
+  }
+
+  async function handleCompactNow() {
+    if (!status.spreadsheetId) return;
+    setCompacting(true);
+    setCompactionMessage(null);
+    setError(null);
+    try {
+      const token = await getAccessToken({ interactive: false });
+      const result = await runCompaction(db, token, status.spreadsheetId);
+      setCompactionMessage(
+        result
+          ? `Archived ${result.archivedCount} event(s) to ${result.archiveTabName}; ${result.snapshotEvents.length} entities carried forward as a compact snapshot.`
+          : 'Nothing is old enough to archive yet (events less than ~2 years old stay in the main Events tab).',
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Compaction failed');
+    } finally {
+      setCompacting(false);
     }
   }
 
@@ -106,6 +130,17 @@ export default function SyncSettings() {
               Disconnect
             </button>
           </div>
+
+          <div className="field-row">
+            <button type="button" onClick={() => void handleCompactNow()} disabled={compacting}>
+              Compact old history
+            </button>
+            <span className="hint">
+              Moves events older than ~2 years into a yearly archive tab to keep sync fast — safe to run anytime, and
+              a no-op if there's nothing old enough yet.
+            </span>
+          </div>
+          {compactionMessage && <p className="hint">{compactionMessage}</p>}
         </div>
       )}
 

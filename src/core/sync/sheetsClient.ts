@@ -79,3 +79,20 @@ export async function updateValues(
 export async function clearValues(accessToken: string, spreadsheetId: string, range: string): Promise<void> {
   await sheetsFetch(accessToken, `/${spreadsheetId}/values/${encodeURIComponent(range)}:clear`, { method: 'POST' });
 }
+
+export async function listSheetTitles(accessToken: string, spreadsheetId: string): Promise<string[]> {
+  const data = (await sheetsFetch(accessToken, `/${spreadsheetId}?fields=sheets.properties.title`)) as {
+    sheets: { properties: { title: string } }[];
+  };
+  return data.sheets.map((s) => s.properties.title);
+}
+
+/** No-op if a sheet with this title already exists (idempotent, since compaction can safely re-run). */
+export async function ensureSheetExists(accessToken: string, spreadsheetId: string, title: string): Promise<void> {
+  const titles = await listSheetTitles(accessToken, spreadsheetId);
+  if (titles.includes(title)) return;
+  await sheetsFetch(accessToken, `/${spreadsheetId}:batchUpdate`, {
+    method: 'POST',
+    body: JSON.stringify({ requests: [{ addSheet: { properties: { title } } }] }),
+  });
+}

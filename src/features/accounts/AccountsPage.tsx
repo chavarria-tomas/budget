@@ -2,13 +2,16 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import BalanceSnapshotForm from './BalanceSnapshotForm';
-import type { Account } from './types';
-
-const DISPLAY_ORDER: Account['type'][] = ['debit', 'stocks', '401k'];
+import { ACCOUNT_TYPE_DISPLAY_ORDER } from './constants';
 
 export default function AccountsPage() {
   const accounts = useLiveQuery(
-    () => db.accounts.toArray().then((all) => all.sort((a, b) => DISPLAY_ORDER.indexOf(a.type) - DISPLAY_ORDER.indexOf(b.type))),
+    () =>
+      db.accounts
+        .toArray()
+        .then((all) =>
+          all.sort((a, b) => ACCOUNT_TYPE_DISPLAY_ORDER.indexOf(a.type) - ACCOUNT_TYPE_DISPLAY_ORDER.indexOf(b.type)),
+        ),
     [],
     [],
   );

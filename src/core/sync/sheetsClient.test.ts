@@ -1,5 +1,14 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { createSpreadsheet, getValues, appendValues, updateValues, clearValues, SheetsApiError } from './sheetsClient';
+import {
+  createSpreadsheet,
+  getValues,
+  appendValues,
+  updateValues,
+  clearValues,
+  listSheetTitles,
+  ensureSheetExists,
+  SheetsApiError,
+} from './sheetsClient';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -55,6 +64,40 @@ describe('sheetsClient', () => {
     vi.stubGlobal('fetch', fetchMock);
     await clearValues('token', 'sheet-1', 'Events!A2:J');
     expect(fetchMock.mock.calls[0][0]).toContain(':clear');
+  });
+
+  it('listSheetTitles returns the tab names', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ sheets: [{ properties: { title: 'Events' } }, { properties: { title: 'Overview' } }] }),
+      }),
+    );
+    expect(await listSheetTitles('token', 'sheet-1')).toEqual(['Events', 'Overview']);
+  });
+
+  it('ensureSheetExists is a no-op when the sheet already exists', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, json: async () => ({ sheets: [{ properties: { title: 'Archive-2024' } }] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await ensureSheetExists('token', 'sheet-1', 'Archive-2024');
+    expect(fetchMock).toHaveBeenCalledTimes(1); // only the list call, no batchUpdate
+  });
+
+  it('ensureSheetExists creates the sheet when missing', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ sheets: [{ properties: { title: 'Events' } }] }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+    await ensureSheetExists('token', 'sheet-1', 'Archive-2024');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toContain(':batchUpdate');
+    const body = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(body.requests[0].addSheet.properties.title).toBe('Archive-2024');
   });
 
   it('throws a SheetsApiError carrying the HTTP status on a non-ok response', async () => {

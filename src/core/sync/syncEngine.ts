@@ -3,6 +3,7 @@ import { getAccessToken, clearToken, AuthError } from './googleAuth';
 import { createSpreadsheet, getSpreadsheetTitle } from './sheetsClient';
 import { pushPendingEvents, countPendingEvents } from './pushEngine';
 import { pullNewEvents } from './pullEngine';
+import { regenerateOverview } from './overviewSheet';
 
 export interface SyncStatus {
   connected: boolean;
@@ -138,8 +139,20 @@ export async function syncNow(db: BudgetDB, opts: { interactive: boolean }): Pro
   setStatus({ syncing: true, lastError: null });
   try {
     const token = await getAccessToken(opts);
-    await pushPendingEvents(db, token, status.spreadsheetId);
-    await pullNewEvents(db, token, status.spreadsheetId);
+    const pushed = await pushPendingEvents(db, token, status.spreadsheetId);
+    const pulled = await pullNewEvents(db, token, status.spreadsheetId);
+
+    // Best-effort and skipped when nothing changed — a failure here shouldn't mark
+    // the whole sync as failed, since the Overview tab is a convenience view only,
+    // never read back by the app.
+    if (pushed + pulled > 0) {
+      try {
+        await regenerateOverview(db, token, status.spreadsheetId);
+      } catch {
+        // intentionally ignored
+      }
+    }
+
     setStatus({ syncing: false, lastSyncedAt: Date.now(), pendingCount: await countPendingEvents(db), needsReconnect: false });
   } catch (err) {
     setStatus({
