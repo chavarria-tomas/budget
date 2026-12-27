@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { db } from '../../core/db';
 import { useSyncStatus } from '../../core/sync/useSyncStatus';
-import { connectNew, connectExisting, disconnect, syncNow } from '../../core/sync/syncEngine';
+import { connectNew, connectExisting, disconnect, syncNow, backupNow } from '../../core/sync/syncEngine';
 import { getAccessToken } from '../../core/sync/googleAuth';
 import { runCompaction } from '../../core/compaction/compactionEngine';
 
@@ -141,6 +141,16 @@ export default function SyncSettings() {
             </span>
           </div>
           {compactionMessage && <p className="hint">{compactionMessage}</p>}
+
+          <div className="field-row">
+            <button type="button" onClick={() => void backupNow(db)} disabled={status.backingUp}>
+              {status.backingUp ? 'Backing up…' : 'Back up now'}
+            </button>
+            <span className="hint">
+              Weekly rolling backup: {status.backupCount} of 4 copies kept, as separate spreadsheet files in Drive.
+              Last backup: {formatTimestamp(status.lastBackupAt)}.
+            </span>
+          </div>
         </div>
       )}
 

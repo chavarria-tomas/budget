@@ -1,7 +1,11 @@
 // Public OAuth client identifier — not a secret, safe to embed in client-side code
 // (the whole point of a browser/SPA OAuth client is that it has no client secret).
 const CLIENT_ID = '95509109816-hr7b214ueamacg2gdkrfesp3ptfdakie.apps.googleusercontent.com';
-const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+// drive.file is narrow (only files this app itself creates) — added for the weekly
+// backup feature, which needs to delete its own old backup spreadsheets to keep the
+// rolling 4-week window. It does NOT need to (and never is used to) touch the main
+// spreadsheet, which predates this scope and was never granted Drive-level access.
+const SCOPE = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file';
 const TOKEN_SAFETY_MARGIN_MS = 60_000;
 
 interface TokenResponse {

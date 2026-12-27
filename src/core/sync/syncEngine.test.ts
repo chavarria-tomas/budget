@@ -6,12 +6,14 @@ import {
   connectExisting,
   disconnect,
   syncNow,
+  backupNow,
   loadConnectionState,
   getSyncStatus,
   _resetSyncStatusForTests,
 } from './syncEngine';
 import * as googleAuth from './googleAuth';
 import * as sheetsClient from './sheetsClient';
+import * as backupEngine from '../backup/backupEngine';
 
 vi.mock('./googleAuth', () => ({
   getAccessToken: vi.fn(),
@@ -23,6 +25,11 @@ vi.mock('./sheetsClient', () => ({
   getSpreadsheetTitle: vi.fn(),
   appendValues: vi.fn(),
   getValues: vi.fn(),
+}));
+vi.mock('../backup/backupEngine', () => ({
+  shouldRunWeeklyBackup: vi.fn(),
+  runWeeklyBackup: vi.fn(),
+  listBackups: vi.fn(),
 }));
 
 let db: BudgetDB;
@@ -36,6 +43,11 @@ beforeEach(() => {
   vi.mocked(sheetsClient.getSpreadsheetTitle).mockReset().mockResolvedValue('Existing Sheet');
   vi.mocked(sheetsClient.appendValues).mockReset().mockResolvedValue(undefined);
   vi.mocked(sheetsClient.getValues).mockReset().mockResolvedValue([]);
+  vi.mocked(backupEngine.shouldRunWeeklyBackup).mockReset().mockResolvedValue(false);
+  vi.mocked(backupEngine.runWeeklyBackup)
+    .mockReset()
+    .mockResolvedValue({ fileId: 'backup-1', sheetsCopied: [], deletedFileIds: [], failedDeletions: [] });
+  vi.mocked(backupEngine.listBackups).mockReset().mockResolvedValue([]);
 });
 
 describe('connectNew', () => {
@@ -109,6 +121,62 @@ describe('syncNow', () => {
     await syncNow(db, { interactive: false });
     expect(getSyncStatus().needsReconnect).toBe(false);
     expect(getSyncStatus().lastError).toBe('network down');
+  });
+
+  it('runs a weekly backup when due and updates backupCount', async () => {
+    await connectNew(db);
+    vi.mocked(backupEngine.shouldRunWeeklyBackup).mockResolvedValue(true);
+    vi.mocked(backupEngine.listBackups).mockResolvedValue([{ fileId: 'backup-1', createdAt: Date.now() }]);
+
+    await syncNow(db, { interactive: false });
+    expect(backupEngine.runWeeklyBackup).toHaveBeenCalledWith(db, 'token-abc', 'sheet-new');
+    expect(getSyncStatus().backupCount).toBe(1);
+  });
+
+  it('skips the backup when not due yet', async () => {
+    await connectNew(db);
+    vi.mocked(backupEngine.shouldRunWeeklyBackup).mockResolvedValue(false);
+    vi.mocked(backupEngine.runWeeklyBackup).mockClear();
+
+    await syncNow(db, { interactive: false });
+    expect(backupEngine.runWeeklyBackup).not.toHaveBeenCalled();
+  });
+
+  it('does not fail the whole sync when the backup step throws', async () => {
+    await connectNew(db);
+    vi.mocked(backupEngine.shouldRunWeeklyBackup).mockResolvedValue(true);
+    vi.mocked(backupEngine.runWeeklyBackup).mockRejectedValue(new Error('drive down'));
+
+    await syncNow(db, { interactive: false });
+    expect(getSyncStatus().lastError).toBeNull();
+    expect(getSyncStatus().lastSyncedAt).not.toBeNull();
+  });
+});
+
+describe('backupNow', () => {
+  it('runs a backup immediately regardless of the weekly timing gate', async () => {
+    await connectNew(db);
+    vi.mocked(backupEngine.shouldRunWeeklyBackup).mockResolvedValue(false);
+    vi.mocked(backupEngine.listBackups).mockResolvedValue([{ fileId: 'backup-1', createdAt: Date.now() }]);
+
+    await backupNow(db);
+    expect(backupEngine.runWeeklyBackup).toHaveBeenCalledWith(db, 'token-abc', 'sheet-new');
+    expect(getSyncStatus().backupCount).toBe(1);
+    expect(getSyncStatus().backingUp).toBe(false);
+  });
+
+  it('records a failure without throwing', async () => {
+    await connectNew(db);
+    vi.mocked(backupEngine.runWeeklyBackup).mockRejectedValue(new Error('drive down'));
+
+    await backupNow(db);
+    expect(getSyncStatus().lastError).toBe('drive down');
+    expect(getSyncStatus().backingUp).toBe(false);
+  });
+
+  it('is a no-op when not connected', async () => {
+    await backupNow(db);
+    expect(backupEngine.runWeeklyBackup).not.toHaveBeenCalled();
   });
 });
 

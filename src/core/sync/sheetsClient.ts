@@ -25,15 +25,23 @@ async function sheetsFetch(accessToken: string, path: string, init?: RequestInit
   return res.json();
 }
 
-export async function createSpreadsheet(accessToken: string, title: string): Promise<string> {
+export async function createSpreadsheetWithSheets(
+  accessToken: string,
+  title: string,
+  sheetTitles: string[],
+): Promise<string> {
   const data = (await sheetsFetch(accessToken, '', {
     method: 'POST',
     body: JSON.stringify({
       properties: { title },
-      sheets: [{ properties: { title: 'Events' } }, { properties: { title: 'Overview' } }],
+      sheets: sheetTitles.map((sheetTitle) => ({ properties: { title: sheetTitle } })),
     }),
   })) as { spreadsheetId: string };
   return data.spreadsheetId;
+}
+
+export async function createSpreadsheet(accessToken: string, title: string): Promise<string> {
+  return createSpreadsheetWithSheets(accessToken, title, ['Events', 'Overview']);
 }
 
 /** Confirms a spreadsheet exists and is reachable with the current token (used when connecting to an existing one). */

@@ -4,6 +4,7 @@ import { createSpreadsheet, getSpreadsheetTitle } from './sheetsClient';
 import { pushPendingEvents, countPendingEvents } from './pushEngine';
 import { pullNewEvents } from './pullEngine';
 import { regenerateOverview } from './overviewSheet';
+import { shouldRunWeeklyBackup, runWeeklyBackup, listBackups } from '../backup/backupEngine';
 
 export interface SyncStatus {
   connected: boolean;
@@ -14,6 +15,9 @@ export interface SyncStatus {
   lastError: string | null;
   pendingCount: number;
   needsReconnect: boolean; // silent auth failed — only an explicit user click can recover this
+  lastBackupAt: number | null;
+  backupCount: number;
+  backingUp: boolean;
 }
 
 const SPREADSHEET_ID_KEY = 'sheetsSpreadsheetId';
@@ -29,6 +33,9 @@ let status: SyncStatus = {
   lastError: null,
   pendingCount: 0,
   needsReconnect: false,
+  lastBackupAt: null,
+  backupCount: 0,
+  backingUp: false,
 };
 
 const listeners = new Set<() => void>();
@@ -58,11 +65,19 @@ export function _resetSyncStatusForTests(): void {
     lastError: null,
     pendingCount: 0,
     needsReconnect: false,
+    lastBackupAt: null,
+    backupCount: 0,
+    backingUp: false,
   };
 }
 
 export async function refreshPendingCount(db: BudgetDB): Promise<void> {
   setStatus({ pendingCount: await countPendingEvents(db) });
+}
+
+async function refreshBackupStatus(db: BudgetDB): Promise<void> {
+  const [backups, lastBackupRecord] = await Promise.all([listBackups(db), db.meta.get('lastBackupAt')]);
+  setStatus({ backupCount: backups.length, lastBackupAt: (lastBackupRecord?.value as number | undefined) ?? null });
 }
 
 /** Call once at app startup — restores connection state from local storage without touching the network. */
@@ -79,6 +94,7 @@ export async function loadConnectionState(db: BudgetDB): Promise<void> {
     spreadsheetTitle: (titleRecord?.value as string | undefined) ?? null,
     pendingCount,
   });
+  await refreshBackupStatus(db);
 }
 
 async function finishConnecting(db: BudgetDB, spreadsheetId: string, title: string): Promise<void> {
@@ -126,6 +142,8 @@ export async function disconnect(db: BudgetDB): Promise<void> {
     lastSyncedAt: null,
     lastError: null,
     needsReconnect: false,
+    lastBackupAt: null,
+    backupCount: 0,
   });
 }
 
@@ -153,12 +171,44 @@ export async function syncNow(db: BudgetDB, opts: { interactive: boolean }): Pro
       }
     }
 
+    // Also best-effort and time-gated rather than change-gated — a failed backup
+    // attempt should never mark the whole sync as failed, and runs at most weekly.
+    if (await shouldRunWeeklyBackup(db)) {
+      try {
+        await runWeeklyBackup(db, token, status.spreadsheetId);
+        await refreshBackupStatus(db);
+      } catch {
+        // intentionally ignored
+      }
+    }
+
     setStatus({ syncing: false, lastSyncedAt: Date.now(), pendingCount: await countPendingEvents(db), needsReconnect: false });
   } catch (err) {
     setStatus({
       syncing: false,
       pendingCount: await countPendingEvents(db),
       lastError: err instanceof Error ? err.message : 'Sync failed',
+      needsReconnect: err instanceof AuthError,
+    });
+  }
+}
+
+/**
+ * Manual "back up now" trigger — ignores the weekly timing gate. Must be called from
+ * a real click handler (interactive OAuth). Never throws; failures land in `lastError`.
+ */
+export async function backupNow(db: BudgetDB): Promise<void> {
+  if (!status.spreadsheetId || status.backingUp) return;
+  setStatus({ backingUp: true, lastError: null });
+  try {
+    const token = await getAccessToken({ interactive: true });
+    await runWeeklyBackup(db, token, status.spreadsheetId);
+    await refreshBackupStatus(db);
+    setStatus({ backingUp: false, needsReconnect: false });
+  } catch (err) {
+    setStatus({
+      backingUp: false,
+      lastError: err instanceof Error ? err.message : 'Backup failed',
       needsReconnect: err instanceof AuthError,
     });
   }
