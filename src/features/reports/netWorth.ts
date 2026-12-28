@@ -5,6 +5,7 @@ import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
 export interface NetWorthPoint {
   date: string;
   netWorth: number;
+  debitBalance: number;
 }
 
 /**
@@ -50,6 +51,6 @@ export function computeNetWorthSeries(
       k401Balance = k401Snaps[k401Index].balanceUsd;
       k401Index++;
     }
-    return { date, netWorth: debitBalance + stocksBalance + k401Balance };
+    return { date, netWorth: debitBalance + stocksBalance + k401Balance, debitBalance };
   });
 }

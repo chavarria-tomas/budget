@@ -31,6 +31,8 @@ export default function OverviewPage() {
   const netWorthSeries = computeNetWorthSeries(transactions ?? [], snapshots ?? []);
   const netWorth = netWorthSeries.at(-1)?.netWorth ?? 0;
   const netWorthSparkline = netWorthSeries.slice(-10).map((p) => p.netWorth);
+  const debitBalance = netWorthSeries.at(-1)?.debitBalance ?? 0;
+  const debitSparkline = netWorthSeries.slice(-10).map((p) => p.debitBalance);
 
   const thisPeriod = currentPeriod();
   const monthlySpendTrend = Array.from({ length: 6 }, (_, i) => shiftPeriod(thisPeriod, i - 5)).map((period) => {
@@ -75,7 +77,14 @@ export default function OverviewPage() {
 
       <div className="tile-row">
         <div className="tile">
+          <div className="label">Debit balance</div>
+          <div className="sub">day-to-day</div>
+          <div className="value tabular">{money(debitBalance)}</div>
+          <Sparkline values={debitSparkline} width={120} height={28} />
+        </div>
+        <div className="tile">
           <div className="label">Net worth</div>
+          <div className="sub">big picture</div>
           <div className="value tabular">{money(netWorth)}</div>
           <Sparkline values={netWorthSparkline} width={120} height={28} />
         </div>

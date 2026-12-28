@@ -39,6 +39,10 @@ describe('computeNetWorthSeries', () => {
     expect(series.find((p) => p.date === '2026-01-07')?.netWorth).toBe(1000 + 5000); // stocks snapshot lands
     expect(series.find((p) => p.date === '2026-01-10')?.netWorth).toBe(800 + 5000); // debit drops, stocks carried forward
     expect(series.find((p) => p.date === '2026-01-12')?.netWorth).toBe(800 + 5000 + 20000);
+
+    // debitBalance tracks only the Debit account, unaffected by Stocks/401k snapshots
+    expect(series.find((p) => p.date === '2026-01-07')?.debitBalance).toBe(1000);
+    expect(series.find((p) => p.date === '2026-01-12')?.debitBalance).toBe(800);
   });
 
   it('ignores pending-fx transactions (null amountUsd) in the debit running balance', () => {

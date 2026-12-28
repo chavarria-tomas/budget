@@ -463,6 +463,12 @@ a.card-row:hover {
   font-family: var(--font-data);
 }
 
+.tile .sub {
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  margin: 0.1rem 0;
+}
+
 /* ---- Progress bars (Envelopes) --------------------------------------- */
 .envelope-row {
   margin-bottom: 0.9rem;
