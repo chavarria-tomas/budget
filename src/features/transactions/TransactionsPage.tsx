@@ -69,17 +69,17 @@ export default function TransactionsPage() {
         </div>
       </div>
 
-      {showForm ? (
-        <TransactionForm editing={editing} categoryNameById={categoryNameById} onDone={handleDone} />
-      ) : (
-        <button type="button" onClick={() => setShowForm(true)}>
-          Add transaction
-        </button>
-      )}
+      {showForm && <TransactionForm editing={editing} categoryNameById={categoryNameById} onDone={handleDone} />}
 
       <TransactionFilters value={filters} onChange={setFilters} categories={categories ?? []} />
 
       <TransactionList transactions={filtered} categoryNameById={categoryNameById} onEdit={handleEdit} />
+
+      {!showForm && (
+        <button type="button" className="fab" onClick={() => setShowForm(true)} aria-label="Add transaction">
+          +
+        </button>
+      )}
     </div>
   );
 }
