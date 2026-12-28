@@ -1,5 +1,12 @@
-const BASE_URL = 'https://api.frankfurter.app';
-const TIMEOUT_MS = 5000;
+// frankfurter.app now 301-redirects here — and that redirect hop breaks the browser's
+// CORS check, failing every lookup regardless of network conditions. Call the current
+// domain directly instead of relying on the redirect.
+const BASE_URL = 'https://api.frankfurter.dev/v1';
+// Generous for a request that only ever runs in the background of a save (never
+// blocks it) — mobile/cellular connections can be slow on a first request to a domain,
+// and a save that lands as "pending" when offline is fine, but timing out while
+// genuinely online just means an avoidable extra manual retry.
+const TIMEOUT_MS = 12_000;
 
 interface FrankfurterResponse {
   amount: number;

@@ -41,6 +41,11 @@ export default function TransactionForm({ editing, categoryNameById, onDone }: T
     editing ? (editing.amountOriginal < 0 ? 'out' : 'in') : 'out',
   );
   const [currency, setCurrency] = useState(editing?.currency ?? 'USD');
+  // A free-text currency box sitting in the main flow of every transaction is too easy
+  // to fat-finger on mobile (a stray character there sends a real, likely-failing FX
+  // lookup instead of defaulting to USD) — so, like the transfer toggle below, it
+  // starts collapsed and only appears when a transaction is genuinely foreign-currency.
+  const [showCurrency, setShowCurrency] = useState(editing ? editing.currency !== 'USD' : false);
   // Transfers are rare, so they start collapsed behind a secondary toggle rather than
   // a checkbox sitting in the main flow of every transaction.
   const [isTransfer, setIsTransfer] = useState(editing?.isTransfer ?? false);
@@ -179,15 +184,33 @@ export default function TransactionForm({ editing, categoryNameById, onDone }: T
           placeholder="42.50"
           required
         />
-        <input
-          id="tx-currency"
-          type="text"
-          value={currency}
-          onChange={(e) => setCurrency(e.target.value)}
-          maxLength={3}
-          className="currency-input"
-          aria-label="Currency"
-        />
+        {showCurrency ? (
+          <>
+            <input
+              id="tx-currency"
+              type="text"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              maxLength={3}
+              className="currency-input"
+              aria-label="Currency"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setShowCurrency(false);
+                setCurrency('USD');
+              }}
+              aria-label="Back to USD"
+            >
+              ✕
+            </button>
+          </>
+        ) : (
+          <button type="button" className="secondary-link" onClick={() => setShowCurrency(true)}>
+            USD — different currency?
+          </button>
+        )}
       </div>
 
       <div className="splits">
