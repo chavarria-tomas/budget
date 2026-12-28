@@ -403,8 +403,13 @@ a.card-row {
   color: inherit;
 }
 
-a.card-row:hover {
+a.card-row:hover,
+.card-row.clickable:hover {
   border-color: var(--accent-dim);
+}
+
+.card-row.clickable {
+  cursor: pointer;
 }
 
 .card-row .actions {

@@ -28,7 +28,19 @@ export default function TransactionList({ transactions, categoryNameById, onEdit
             ? tx.splits.map((s) => categoryNameById.get(s.categoryId) ?? '—').join(', ')
             : '—';
         return (
-          <div className="card-row" key={tx.id}>
+          <div
+            className="card-row clickable"
+            key={tx.id}
+            role="button"
+            tabIndex={0}
+            onClick={() => onEdit(tx)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onEdit(tx);
+              }
+            }}
+          >
             <div className="cat-dot" style={{ background: primaryCategoryId ? colorForCategory(primaryCategoryId) : 'var(--ink-faint)' }} />
             <div className="meta">
               <div className="payee">{tx.payee || categoryName}</div>
@@ -44,24 +56,45 @@ export default function TransactionList({ transactions, categoryNameById, onEdit
             </div>
             <div className="actions">
               {tx.needsConfirmation && (
-                <button type="button" onClick={() => confirmTransaction(db, tx.id)}>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    confirmTransaction(db, tx.id);
+                  }}
+                >
                   Confirm
                 </button>
               )}
               {tx.fxStatus === 'pending' && (
                 <>
-                  <button type="button" onClick={() => retryFxForTransaction(db, tx.id)}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      retryFxForTransaction(db, tx.id);
+                    }}
+                  >
                     Retry fx
                   </button>
-                  <button type="button" onClick={() => markFxOriginalOnly(db, tx.id)}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      markFxOriginalOnly(db, tx.id);
+                    }}
+                  >
                     Keep original
                   </button>
                 </>
               )}
-              <button type="button" onClick={() => onEdit(tx)}>
-                Edit
-              </button>
-              <button type="button" onClick={() => deleteTransaction(db, tx.id)}>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  deleteTransaction(db, tx.id);
+                }}
+              >
                 Delete
               </button>
             </div>
