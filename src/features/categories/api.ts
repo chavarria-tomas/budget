@@ -20,3 +20,15 @@ export async function getOrCreateCategory(db: BudgetDB, name: string): Promise<s
   if (existing) return existing.id;
   return createCategory(db, trimmed);
 }
+
+/**
+ * Renames a category in place (same id, so every envelope/transaction/recurring rule
+ * referencing it keeps working unchanged). Distinct from `getOrCreateCategory`, which
+ * resolves a *name* to a category — reusing that for an edit-in-place would look up the
+ * new name, fail to find it, and create a brand-new category instead of renaming.
+ */
+export async function renameCategory(db: BudgetDB, categoryId: string, newName: string): Promise<void> {
+  const current = await db.categories.get(categoryId);
+  if (!current) return;
+  await appendEvent(db, 'category', categoryId, 'update', { ...current, name: newName.trim() });
+}

@@ -43,7 +43,7 @@ export default function EnvelopeList({
         const barColor = goalProgress !== null ? 'var(--accent)' : spendRatio > 1 ? 'var(--negative)' : 'var(--positive)';
 
         return (
-          <div className="envelope-row" key={envelope.id}>
+          <div className={`envelope-row${readOnly ? '' : ' envelope-card'}`} key={envelope.id}>
             <div className="top-line">
               <span className="cat-name">
                 <Link to={`/envelopes/${envelope.categoryId}`}>

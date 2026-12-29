@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { db } from '../../core/db';
 import CategoryPicker from '../categories/CategoryPicker';
-import { getOrCreateCategory } from '../categories/api';
+import { getOrCreateCategory, renameCategory, findCategoryByName } from '../categories/api';
 import { upsertEnvelope } from './api';
 import type { Envelope } from './types';
 
@@ -36,7 +36,24 @@ export default function EnvelopeForm({ period, editing, editingCategoryName, onD
       return;
     }
 
-    const categoryId = await getOrCreateCategory(db, categoryName);
+    // Editing an existing envelope must rename its category in place rather than
+    // resolving the (possibly changed) name via getOrCreateCategory — that path looks
+    // up by name, finds no match for a genuinely new name, and creates a *new*
+    // category instead of renaming, silently orphaning the original one.
+    let categoryId: string;
+    if (editing) {
+      categoryId = editing.categoryId;
+      if (categoryName.trim() !== (editingCategoryName ?? '').trim()) {
+        const collision = await findCategoryByName(db, categoryName);
+        if (collision && collision.id !== categoryId) {
+          setError(`"${categoryName.trim()}" is already a different category — merging isn't supported yet.`);
+          return;
+        }
+        await renameCategory(db, categoryId, categoryName);
+      }
+    } else {
+      categoryId = await getOrCreateCategory(db, categoryName);
+    }
     const savingsTarget =
       hasTarget && targetAmount
         ? { amount: Number(targetAmount), targetDate: targetDate || undefined }

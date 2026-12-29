@@ -479,15 +479,28 @@ a.card-row:hover,
   margin-bottom: 0.9rem;
 }
 
+/* Card treatment for clearer separation between entries — applied on the dedicated
+   Envelopes page; the read-only copy embedded on Overview skips this class, staying
+   flush with that page's existing section styling. */
+.envelope-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+}
+
 .envelope-row .top-line {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   font-size: 0.85rem;
   margin-bottom: 0.3rem;
 }
 
 .envelope-row .cat-name {
-  font-weight: 500;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .bar-track {
