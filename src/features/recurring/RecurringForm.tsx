@@ -12,13 +12,14 @@ interface RecurringFormProps {
   editing?: RecurringRule;
   editingCategoryName?: string;
   onDone: () => void;
+  defaultCurrency: string;
 }
 
-export default function RecurringForm({ editing, editingCategoryName, onDone }: RecurringFormProps) {
+export default function RecurringForm({ editing, editingCategoryName, onDone, defaultCurrency }: RecurringFormProps) {
   const [payee, setPayee] = useState(editing?.payee ?? '');
   const [categoryName, setCategoryName] = useState(editingCategoryName ?? '');
   const [amount, setAmount] = useState(editing ? String(editing.amountOriginal) : '');
-  const [currency, setCurrency] = useState(editing?.currency ?? 'USD');
+  const [currency, setCurrency] = useState(editing?.currency ?? defaultCurrency);
   const [interval, setInterval] = useState(String(editing?.frequency.interval ?? 1));
   const [unit, setUnit] = useState<RecurringRule['frequency']['unit']>(editing?.frequency.unit ?? 'month');
   const [nextDueDate, setNextDueDate] = useState(editing?.nextDueDate ?? todayISO());
@@ -49,7 +50,7 @@ export default function RecurringForm({ editing, editingCategoryName, onDone }: 
       payee: payee || undefined,
       categoryId,
       amountOriginal,
-      currency: currency.trim().toUpperCase() || 'USD',
+      currency: currency.trim().toUpperCase() || defaultCurrency,
       frequency: { unit, interval: intervalNum },
       nextDueDate,
       active,

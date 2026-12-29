@@ -1,12 +1,13 @@
 import type { Scenario } from './types';
 import { deleteScenario } from './api';
 import { db } from '../../../core/db';
-import { computeScenarioProjection, DEFAULT_ASSUMED_ANNUAL_RETURN } from '../retirement';
+import { computeScenarioProjection } from '../retirement';
 
 interface ScenarioCompareProps {
   scenarios: Scenario[];
   currentPortfolio: number;
   annualBurnRate: number;
+  assumedAnnualReturn: number;
   onEdit: (scenario: Scenario) => void;
 }
 
@@ -15,13 +16,19 @@ function money(n: number): string {
   return `${sign}$${Math.abs(Math.round(n)).toLocaleString()}`;
 }
 
-export default function ScenarioCompare({ scenarios, currentPortfolio, annualBurnRate, onEdit }: ScenarioCompareProps) {
+export default function ScenarioCompare({
+  scenarios,
+  currentPortfolio,
+  annualBurnRate,
+  assumedAnnualReturn,
+  onEdit,
+}: ScenarioCompareProps) {
   if (scenarios.length === 0) {
     return <p>No saved scenarios yet — add one below to compare what-ifs side by side.</p>;
   }
 
   const projections = scenarios.map((s) =>
-    computeScenarioProjection(s, currentPortfolio, annualBurnRate, DEFAULT_ASSUMED_ANNUAL_RETURN),
+    computeScenarioProjection(s, currentPortfolio, annualBurnRate, assumedAnnualReturn),
   );
 
   return (

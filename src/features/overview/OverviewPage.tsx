@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
 import { db } from '../../core/db';
 import { currentPeriod, shiftPeriod, shiftDays, todayISO } from '../../core/period';
+import { getDefaultCurrency } from '../../core/settings/currencyPreference';
 import { computeNetWorthSeries } from '../reports/netWorth';
 import { computeSpendingTreemap } from '../reports/treemap';
 import { computeEnvelopesForPeriod } from '../envelopes/rollover';
@@ -26,6 +27,7 @@ export default function OverviewPage() {
   const envelopes = useLiveQuery(() => db.envelopes.toArray(), [], []);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
   const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]));
+  const defaultCurrency = useLiveQuery(() => getDefaultCurrency(db), []);
 
   const netWorthSeries = computeNetWorthSeries(transactions ?? [], snapshots ?? []);
   const netWorth = netWorthSeries.at(-1)?.netWorth ?? 0;
@@ -78,7 +80,14 @@ export default function OverviewPage() {
     <div>
       <h1>Overview</h1>
 
-      {showForm && <TransactionForm editing={editing} categoryNameById={categoryNameById} onDone={handleDone} />}
+      {showForm && defaultCurrency && (
+        <TransactionForm
+          editing={editing}
+          categoryNameById={categoryNameById}
+          onDone={handleDone}
+          defaultCurrency={defaultCurrency}
+        />
+      )}
 
       {!showForm && (
         <button type="button" className="fab" onClick={() => setShowForm(true)} aria-label="Add transaction">

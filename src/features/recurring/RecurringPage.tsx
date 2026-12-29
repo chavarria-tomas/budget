@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
+import { getDefaultCurrency } from '../../core/settings/currencyPreference';
 import RecurringForm from './RecurringForm';
 import RecurringList from './RecurringList';
 import UpcomingTimeline from './UpcomingTimeline';
@@ -14,6 +15,7 @@ export default function RecurringPage() {
   const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
   const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]));
+  const defaultCurrency = useLiveQuery(() => getDefaultCurrency(db), []);
 
   function handleEdit(rule: RecurringRule) {
     setEditing(rule);
@@ -40,13 +42,15 @@ export default function RecurringPage() {
         onEdit={handleEdit}
       />
 
-      {showForm ? (
+      {showForm && defaultCurrency && (
         <RecurringForm
           editing={editing}
           editingCategoryName={editing ? categoryNameById.get(editing.categoryId) : undefined}
           onDone={handleDone}
+          defaultCurrency={defaultCurrency}
         />
-      ) : (
+      )}
+      {!showForm && (
         <button type="button" onClick={() => setShowForm(true)}>
           Add recurring rule
         </button>

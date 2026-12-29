@@ -3,7 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
 import { latestBalanceSnapshot } from '../accounts/api';
-import { computeAnnualBurnRate, computeCoastFire, DEFAULT_ASSUMED_ANNUAL_RETURN } from './retirement';
+import { computeAnnualBurnRate, computeCoastFire } from './retirement';
+import { getProjectionAssumptions, DEFAULT_ASSUMPTIONS } from './assumptions';
+import AssumptionsPanel from './AssumptionsPanel';
 import ScenarioForm from './scenarios/ScenarioForm';
 import ScenarioCompare from './scenarios/ScenarioCompare';
 import type { Scenario } from './scenarios/types';
@@ -21,11 +23,22 @@ export default function ProjectionsPage() {
   const k401Snapshot = useLiveQuery(() => latestBalanceSnapshot(db, ACCOUNT_401K_ID), []);
   const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
   const scenarios = useLiveQuery(() => db.scenarios.toArray(), [], []);
+  const assumptions = useLiveQuery(() => getProjectionAssumptions(db), []) ?? DEFAULT_ASSUMPTIONS;
 
   const currentPortfolio = (stocksSnapshot?.balanceUsd ?? 0) + (k401Snapshot?.balanceUsd ?? 0);
-  const annualBurnRate = computeAnnualBurnRate(transactions ?? []);
-  const preserveCapital = computeCoastFire(currentPortfolio, annualBurnRate, 0.03);
-  const spendDown = computeCoastFire(currentPortfolio, annualBurnRate, 0.05);
+  const annualBurnRate = computeAnnualBurnRate(transactions ?? [], undefined, assumptions.burnRateTrailingMonths);
+  const preserveCapital = computeCoastFire(
+    currentPortfolio,
+    annualBurnRate,
+    assumptions.preserveCapitalRate,
+    assumptions.assumedAnnualReturn,
+  );
+  const spendDown = computeCoastFire(
+    currentPortfolio,
+    annualBurnRate,
+    assumptions.spendDownRate,
+    assumptions.assumedAnnualReturn,
+  );
 
   function handleEdit(scenario: Scenario) {
     setEditing(scenario);
@@ -41,25 +54,30 @@ export default function ProjectionsPage() {
     <div>
       <h1>Projections</h1>
 
+      <AssumptionsPanel assumptions={assumptions} />
+
       <div className="projection-summary">
         <div>
           <span className="hint">Current Stocks + 401k</span>
           <div className="projection-figure">{money(currentPortfolio)}</div>
         </div>
         <div>
-          <span className="hint">Est. annual spending (trailing 12mo, annualized)</span>
+          <span className="hint">
+            Est. annual spending (trailing {assumptions.burnRateTrailingMonths}mo, annualized)
+          </span>
           <div className="projection-figure">{money(annualBurnRate)}</div>
         </div>
       </div>
 
       <h2>Coast-FIRE</h2>
       <p className="hint">
-        When would your current portfolio alone — growing at an assumed {(DEFAULT_ASSUMED_ANNUAL_RETURN * 100).toFixed(0)}%/yr,
-        with no further contributions — cover your current spending at each withdrawal rate?
+        When would your current portfolio alone — growing at an assumed{' '}
+        {(assumptions.assumedAnnualReturn * 100).toFixed(1)}%/yr, with no further contributions — cover your current
+        spending at each withdrawal rate?
       </p>
       <ul className="coast-fire-list">
         <li>
-          <strong>Preserve capital (3%):</strong>{' '}
+          <strong>Preserve capital ({(assumptions.preserveCapitalRate * 100).toFixed(1)}%):</strong>{' '}
           {preserveCapital.alreadyThere
             ? 'Already there'
             : preserveCapital.coastFireDate
@@ -67,7 +85,7 @@ export default function ProjectionsPage() {
               : 'Not reachable with the current portfolio'}
         </li>
         <li>
-          <strong>Spend down (5%):</strong>{' '}
+          <strong>Spend down ({(assumptions.spendDownRate * 100).toFixed(1)}%):</strong>{' '}
           {spendDown.alreadyThere
             ? 'Already there'
             : spendDown.coastFireDate
@@ -81,6 +99,7 @@ export default function ProjectionsPage() {
         scenarios={scenarios ?? []}
         currentPortfolio={currentPortfolio}
         annualBurnRate={annualBurnRate}
+        assumedAnnualReturn={assumptions.assumedAnnualReturn}
         onEdit={handleEdit}
       />
 

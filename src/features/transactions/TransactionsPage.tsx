@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import { currentPeriod } from '../../core/period';
+import { getDefaultCurrency } from '../../core/settings/currencyPreference';
 import TransactionForm from './TransactionForm';
 import TransactionList from './TransactionList';
 import TransactionFilters from './TransactionFilters';
@@ -25,6 +26,7 @@ export default function TransactionsPage() {
   );
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
   const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]));
+  const defaultCurrency = useLiveQuery(() => getDefaultCurrency(db), []);
 
   const thisPeriod = currentPeriod();
   let debitBalance = 0;
@@ -69,7 +71,14 @@ export default function TransactionsPage() {
         </div>
       </div>
 
-      {showForm && <TransactionForm editing={editing} categoryNameById={categoryNameById} onDone={handleDone} />}
+      {showForm && defaultCurrency && (
+        <TransactionForm
+          editing={editing}
+          categoryNameById={categoryNameById}
+          onDone={handleDone}
+          defaultCurrency={defaultCurrency}
+        />
+      )}
 
       <TransactionFilters value={filters} onChange={setFilters} categories={categories ?? []} />
 

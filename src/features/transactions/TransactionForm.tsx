@@ -28,9 +28,11 @@ interface TransactionFormProps {
   editing?: Transaction;
   categoryNameById: Map<string, string>;
   onDone: () => void;
+  /** New transactions pre-fill with this currency — the user's configured default. */
+  defaultCurrency: string;
 }
 
-export default function TransactionForm({ editing, categoryNameById, onDone }: TransactionFormProps) {
+export default function TransactionForm({ editing, categoryNameById, onDone, defaultCurrency }: TransactionFormProps) {
   const [date, setDate] = useState(editing?.date ?? todayISO());
   const [payee, setPayee] = useState(editing?.payee ?? '');
   const [notes, setNotes] = useState(editing?.notes ?? '');
@@ -40,12 +42,12 @@ export default function TransactionForm({ editing, categoryNameById, onDone }: T
   const [direction, setDirection] = useState<'out' | 'in'>(
     editing ? (editing.amountOriginal < 0 ? 'out' : 'in') : 'out',
   );
-  const [currency, setCurrency] = useState(editing?.currency ?? 'USD');
+  const [currency, setCurrency] = useState(editing?.currency ?? defaultCurrency);
   // A free-text currency box sitting in the main flow of every transaction is too easy
   // to fat-finger on mobile (a stray character there sends a real, likely-failing FX
   // lookup instead of defaulting to USD) — so, like the transfer toggle below, it
   // starts collapsed and only appears when a transaction is genuinely foreign-currency.
-  const [showCurrency, setShowCurrency] = useState(editing ? editing.currency !== 'USD' : false);
+  const [showCurrency, setShowCurrency] = useState(editing ? editing.currency !== defaultCurrency : false);
   // Transfers are rare, so they start collapsed behind a secondary toggle rather than
   // a checkbox sitting in the main flow of every transaction.
   const [isTransfer, setIsTransfer] = useState(editing?.isTransfer ?? false);
@@ -135,7 +137,7 @@ export default function TransactionForm({ editing, categoryNameById, onDone }: T
       payee: payee || undefined,
       notes: notes || undefined,
       amountOriginal,
-      currency: currency.trim().toUpperCase() || 'USD',
+      currency: currency.trim().toUpperCase() || defaultCurrency,
       splits: resolvedSplits,
       isTransfer,
       transferAccountId: isTransfer ? transferAccountId : undefined,
@@ -199,16 +201,16 @@ export default function TransactionForm({ editing, categoryNameById, onDone }: T
               type="button"
               onClick={() => {
                 setShowCurrency(false);
-                setCurrency('USD');
+                setCurrency(defaultCurrency);
               }}
-              aria-label="Back to USD"
+              aria-label={`Back to ${defaultCurrency}`}
             >
               ✕
             </button>
           </>
         ) : (
           <button type="button" className="secondary-link" onClick={() => setShowCurrency(true)}>
-            USD — different currency?
+            {defaultCurrency} — different currency?
           </button>
         )}
       </div>
