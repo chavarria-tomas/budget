@@ -507,10 +507,18 @@ a.card-row:hover,
 }
 
 .tile {
+  display: block;
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0.9rem 1rem;
   background: var(--surface);
+  text-decoration: none;
+  color: inherit;
+}
+
+a.tile:hover {
+  border-color: var(--accent-dim);
+  cursor: pointer;
 }
 
 .tile .label {

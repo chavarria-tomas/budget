@@ -58,6 +58,9 @@ export default function OverviewPage() {
 
   const thisPeriodTransactions = (transactions ?? []).filter((t) => t.date.startsWith(thisPeriod));
   const biggestCategory = computeSpendingTreemap(thisPeriodTransactions, categoryNameById)[0];
+  const biggestCategoryId = biggestCategory
+    ? [...categoryNameById.entries()].find(([, name]) => name === biggestCategory.name)?.[0]
+    : undefined;
 
   const envelopesThisPeriod = computeEnvelopesForPeriod(envelopes ?? [], transactions ?? [], thisPeriod);
   const totalBudgeted = envelopesThisPeriod.reduce((sum, e) => sum + e.envelope.budgeted, 0);
@@ -96,30 +99,30 @@ export default function OverviewPage() {
       )}
 
       <div className="tile-row">
-        <div className="tile">
+        <Link className="tile" to="/accounts">
           <div className="label">Debit balance</div>
           <div className="sub">day-to-day</div>
           <div className="value tabular">{money(debitBalance)}</div>
           {pendingIncoming > 0 && <div className="hint">+{money(pendingIncoming)} pending</div>}
           <Sparkline values={debitSparkline} width={120} height={28} />
-        </div>
-        <div className="tile">
+        </Link>
+        <Link className="tile" to="/reports">
           <div className="label">Net worth</div>
           <div className="sub">big picture</div>
           <div className="value tabular">{money(netWorth)}</div>
           <Sparkline values={netWorthSparkline} width={120} height={28} />
-        </div>
-        <div className="tile">
+        </Link>
+        <Link className="tile" to="/transactions">
           <div className="label">Spent this month</div>
           <div className="value tabular amount-negative">{money(spentThisMonth)}</div>
           <Sparkline values={monthlySpendTrend} width={120} height={28} />
-        </div>
-        <div className="tile">
+        </Link>
+        <Link className="tile" to="/transactions">
           <div className="label">This week's activity</div>
           <div className="value tabular amount-negative">{money(weeklyActivity)}</div>
           <div className="sub">trailing 7 days</div>
-        </div>
-        <div className="tile">
+        </Link>
+        <Link className="tile" to={biggestCategoryId ? `/envelopes/${biggestCategoryId}` : '/reports'}>
           <div className="label">Biggest category this month</div>
           {biggestCategory ? (
             <>
@@ -129,11 +132,11 @@ export default function OverviewPage() {
           ) : (
             <div className="value">—</div>
           )}
-        </div>
+        </Link>
       </div>
 
       <div className="tile-row">
-        <div className="tile budget-used-tile">
+        <Link className="tile budget-used-tile" to="/envelopes">
           <div className="label">Budgeted this month</div>
           <div className="top-line">
             <span className="tabular">{money(totalSpent)} used</span>
@@ -148,7 +151,7 @@ export default function OverviewPage() {
               }}
             />
           </div>
-        </div>
+        </Link>
       </div>
 
       <div className="dash-grid">
