@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
-import { todayISO } from '../../core/period';
+import { todayISO, currentPeriod } from '../../core/period';
 import { getOrCreateCategory } from '../categories/api';
 import CategoryPicker from '../categories/CategoryPicker';
 import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
@@ -57,6 +57,17 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
   const [error, setError] = useState<string | null>(null);
 
   const allTransactions = useLiveQuery(() => db.transactions.toArray(), [], []);
+  const thisPeriod = currentPeriod();
+  const envelopesThisPeriod = useLiveQuery(
+    () => db.envelopes.where('period').equals(thisPeriod).toArray(),
+    [thisPeriod],
+    [],
+  );
+  const priorityCategoryNames = [
+    ...new Set(
+      envelopesThisPeriod.map((e) => categoryNameById.get(e.categoryId)).filter((n): n is string => Boolean(n)),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
 
   const [splits, setSplits] = useState<SplitRow[]>(() => {
     if (editing && editing.splits.length > 0) {
@@ -223,6 +234,7 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
               id={`tx-category-${i}`}
               value={split.categoryName}
               onChange={(name) => updateSplit(i, { categoryName: name })}
+              priorityNames={priorityCategoryNames}
             />
             {splits.length > 1 && (
               <input
