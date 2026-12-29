@@ -518,6 +518,25 @@ a.card-row:hover,
   background: var(--surface);
 }
 
+.envelope-group-header {
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+.envelope-group {
+  padding-left: 1rem;
+  border-left: 2px solid var(--border);
+  margin: 0.3rem 0 0.9rem;
+}
+
+.envelope-group-total {
+  margin-bottom: 0.5rem;
+}
+
+.envelope-child {
+  margin-bottom: 0.6rem;
+}
+
 .envelope-row .top-line {
   display: flex;
   justify-content: space-between;

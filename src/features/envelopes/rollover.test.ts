@@ -5,8 +5,8 @@ import type { Transaction } from '../transactions/types';
 
 const CATEGORY = 'cat-groceries';
 
-function envelope(period: string, budgeted: number): Envelope {
-  return { id: `env-${period}`, categoryId: CATEGORY, period, budgeted };
+function envelope(period: string, budgeted: number, savingsTarget?: Envelope['savingsTarget']): Envelope {
+  return { id: `env-${period}`, categoryId: CATEGORY, period, budgeted, savingsTarget };
 }
 
 function expense(period: string, amountUsd: number): Transaction {
@@ -78,6 +78,29 @@ describe('computeCategoryEnvelopes', () => {
     const otherPeriod = expense('2026-02', -60);
     const [result] = computeCategoryEnvelopes([envelope('2026-01', 500)], [otherCategory, otherPeriod]);
     expect(result.spent).toBe(0);
+  });
+
+  it('resets a yearly-recurring goal\'s rollover to 0 at the year boundary', () => {
+    const yearly: Envelope['savingsTarget'] = { amount: 1200, recurs: 'yearly' };
+    const envelopes = [
+      envelope('2026-11', 100, yearly),
+      envelope('2026-12', 100, yearly),
+      envelope('2027-01', 100, yearly),
+    ];
+    const transactions = [expense('2026-11', -20), expense('2026-12', -10)];
+    const [, dec, jan] = computeCategoryEnvelopes(envelopes, transactions);
+
+    expect(dec.remaining).toBe(170); // 80 rollover-in + 100 budgeted - 10 spent, still within 2026
+    expect(jan.rolloverIn).toBe(0); // new year — does NOT carry forward despite dec.remaining being 170
+    expect(jan.remaining).toBe(100);
+  });
+
+  it('does NOT reset a regular (non-yearly) envelope at the year boundary', () => {
+    const envelopes = [envelope('2026-12', 100), envelope('2027-01', 100)];
+    const [dec, jan] = computeCategoryEnvelopes(envelopes, [expense('2026-12', -40)]);
+
+    expect(dec.remaining).toBe(60);
+    expect(jan.rolloverIn).toBe(60); // ordinary envelopes keep carrying forward across years
   });
 });
 

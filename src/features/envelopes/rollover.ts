@@ -34,12 +34,21 @@ export function computeCategoryEnvelopes(
   const sorted = [...categoryEnvelopes].sort((a, b) => a.period.localeCompare(b.period));
   const results: EnvelopeComputed[] = [];
   let carry = 0;
+  let previousYear: string | null = null;
   for (const envelope of sorted) {
+    const year = envelope.period.slice(0, 4);
+    // A yearly-recurring goal (see types.ts) resets at each year boundary instead of
+    // carrying forward indefinitely like a regular budget or one-time sinking fund —
+    // last year's progress toward "Christmas gifts" shouldn't inflate this year's.
+    if (envelope.savingsTarget?.recurs === 'yearly' && previousYear !== null && year !== previousYear) {
+      carry = 0;
+    }
     const spent = spentForPeriod(transactions, envelope.categoryId, envelope.period);
     const rolloverIn = carry;
     const remaining = envelope.budgeted + rolloverIn - spent;
     results.push({ envelope, spent, rolloverIn, remaining });
     carry = remaining;
+    previousYear = year;
   }
   return results;
 }

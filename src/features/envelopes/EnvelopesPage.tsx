@@ -87,7 +87,7 @@ export default function EnvelopesPage() {
 
       <EnvelopeList
         computed={computedThisPeriod}
-        categoryNameById={categoryNameById}
+        categories={categories ?? []}
         spentHistoryByCategoryId={spentHistoryByCategoryId}
         onEdit={handleEdit}
       />
@@ -97,6 +97,7 @@ export default function EnvelopesPage() {
           period={period}
           editing={editing}
           editingCategoryName={editing ? categoryNameById.get(editing.categoryId) : undefined}
+          categories={categories ?? []}
           onDone={handleDone}
         />
       ) : (

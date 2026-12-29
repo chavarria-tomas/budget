@@ -7,5 +7,9 @@ export interface Envelope {
   categoryId: string;
   period: string; // 'YYYY-MM'
   budgeted: number; // USD
-  savingsTarget?: { amount: number; targetDate?: string };
+  // `recurs: 'yearly'` makes this a recurring annual goal (e.g. "Christmas gifts,
+  // $1200/yr") rather than a one-time sinking fund — `amount` is the yearly total,
+  // and the rollover chain resets to 0 at each year boundary instead of carrying
+  // forward indefinitely. `targetDate` is only meaningful for a one-time goal.
+  savingsTarget?: { amount: number; targetDate?: string; recurs?: 'yearly' };
 }

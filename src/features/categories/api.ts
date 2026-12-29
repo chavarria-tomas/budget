@@ -1,5 +1,6 @@
 import type { BudgetDB } from '../../core/db/schema';
 import { appendEvent } from '../../core/events/append';
+import type { Category } from './types';
 
 export async function createCategory(db: BudgetDB, name: string): Promise<string> {
   const id = crypto.randomUUID();
@@ -21,6 +22,17 @@ export async function getOrCreateCategory(db: BudgetDB, name: string): Promise<s
   return createCategory(db, trimmed);
 }
 
+/** Patches a category in place (same id) — merges `patch` onto the current record. */
+export async function updateCategory(
+  db: BudgetDB,
+  categoryId: string,
+  patch: Partial<Pick<Category, 'name' | 'parentCategoryId'>>,
+): Promise<void> {
+  const current = await db.categories.get(categoryId);
+  if (!current) return;
+  await appendEvent(db, 'category', categoryId, 'update', { ...current, ...patch });
+}
+
 /**
  * Renames a category in place (same id, so every envelope/transaction/recurring rule
  * referencing it keeps working unchanged). Distinct from `getOrCreateCategory`, which
@@ -28,7 +40,5 @@ export async function getOrCreateCategory(db: BudgetDB, name: string): Promise<s
  * new name, fail to find it, and create a brand-new category instead of renaming.
  */
 export async function renameCategory(db: BudgetDB, categoryId: string, newName: string): Promise<void> {
-  const current = await db.categories.get(categoryId);
-  if (!current) return;
-  await appendEvent(db, 'category', categoryId, 'update', { ...current, name: newName.trim() });
+  await updateCategory(db, categoryId, { name: newName.trim() });
 }

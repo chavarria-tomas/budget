@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { BudgetDB } from '../../core/db/schema';
-import { createCategory, findCategoryByName, getOrCreateCategory, renameCategory } from './api';
+import { createCategory, findCategoryByName, getOrCreateCategory, renameCategory, updateCategory } from './api';
 
 let db: BudgetDB;
 let dbCounter = 0;
@@ -35,6 +35,22 @@ describe('renameCategory', () => {
   it('is a no-op for an id that does not exist', async () => {
     await expect(renameCategory(db, 'nonexistent', 'Whatever')).resolves.toBeUndefined();
     expect(await db.categories.count()).toBe(0);
+  });
+});
+
+describe('updateCategory', () => {
+  it('sets parentCategoryId without disturbing the name', async () => {
+    const parentId = await createCategory(db, 'Gifts');
+    const childId = await createCategory(db, 'Birthday gifts');
+    await updateCategory(db, childId, { parentCategoryId: parentId });
+
+    const child = await db.categories.get(childId);
+    expect(child?.parentCategoryId).toBe(parentId);
+    expect(child?.name).toBe('Birthday gifts');
+  });
+
+  it('is a no-op for an id that does not exist', async () => {
+    await expect(updateCategory(db, 'nonexistent', { parentCategoryId: 'x' })).resolves.toBeUndefined();
   });
 });
 

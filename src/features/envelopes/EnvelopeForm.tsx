@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { db } from '../../core/db';
 import CategoryPicker from '../categories/CategoryPicker';
-import { getOrCreateCategory, renameCategory, findCategoryByName } from '../categories/api';
+import { getOrCreateCategory, renameCategory, findCategoryByName, updateCategory } from '../categories/api';
+import type { Category } from '../categories/types';
 import { upsertEnvelope } from './api';
 import type { Envelope } from './types';
 
@@ -9,30 +10,52 @@ interface EnvelopeFormProps {
   period: string;
   editing?: Envelope;
   editingCategoryName?: string;
+  categories: Category[];
   onDone: () => void;
 }
 
-export default function EnvelopeForm({ period, editing, editingCategoryName, onDone }: EnvelopeFormProps) {
+export default function EnvelopeForm({ period, editing, editingCategoryName, categories, onDone }: EnvelopeFormProps) {
   const [categoryName, setCategoryName] = useState(editingCategoryName ?? '');
   const [budgeted, setBudgeted] = useState(editing ? String(editing.budgeted) : '');
   const [hasTarget, setHasTarget] = useState(Boolean(editing?.savingsTarget));
+  const [isYearly, setIsYearly] = useState(editing?.savingsTarget?.recurs === 'yearly');
   const [targetAmount, setTargetAmount] = useState(
     editing?.savingsTarget ? String(editing.savingsTarget.amount) : '',
   );
   const [targetDate, setTargetDate] = useState(editing?.savingsTarget?.targetDate ?? '');
+  const [parentCategoryId, setParentCategoryId] = useState(
+    editing ? (categories.find((c) => c.id === editing.categoryId)?.parentCategoryId ?? '') : '',
+  );
   const [error, setError] = useState<string | null>(null);
+
+  const monthlyContribution = Number(targetAmount) > 0 ? Number(targetAmount) / 12 : 0;
+
+  // One level of nesting only: a category that already has a parent can't itself be
+  // chosen as a parent — which also rules out cycles, since anything that's currently
+  // a child of this category already has a parent (this one) and is excluded too.
+  const currentCategoryId = editing ? editing.categoryId : undefined;
+  const eligibleParents = categories.filter((c) => c.id !== currentCategoryId && !c.parentCategoryId);
+  // A category that already has children of its own can't be given a parent — that
+  // would make a 2-level chain (grandparent → this → its children).
+  const currentHasChildren = currentCategoryId
+    ? categories.some((c) => c.parentCategoryId === currentCategoryId)
+    : false;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
 
-    const budgetedAmount = Number(budgeted);
-    if (!Number.isFinite(budgetedAmount) || budgetedAmount < 0) {
-      setError('Enter a non-negative budget amount.');
-      return;
-    }
     if (!categoryName.trim()) {
       setError('Pick or create a category.');
+      return;
+    }
+    if (hasTarget && isYearly && !(Number(targetAmount) > 0)) {
+      setError('Enter the yearly target amount.');
+      return;
+    }
+    const budgetedAmount = hasTarget && isYearly ? monthlyContribution : Number(budgeted);
+    if (!Number.isFinite(budgetedAmount) || budgetedAmount < 0) {
+      setError('Enter a non-negative budget amount.');
       return;
     }
 
@@ -54,10 +77,15 @@ export default function EnvelopeForm({ period, editing, editingCategoryName, onD
     } else {
       categoryId = await getOrCreateCategory(db, categoryName);
     }
-    const savingsTarget =
-      hasTarget && targetAmount
-        ? { amount: Number(targetAmount), targetDate: targetDate || undefined }
-        : undefined;
+    await updateCategory(db, categoryId, { parentCategoryId: parentCategoryId || undefined });
+
+    const savingsTarget = hasTarget
+      ? {
+          amount: Number(targetAmount),
+          targetDate: isYearly ? undefined : targetDate || undefined,
+          recurs: isYearly ? ('yearly' as const) : undefined,
+        }
+      : undefined;
 
     await upsertEnvelope(db, { categoryId, period, budgeted: budgetedAmount, savingsTarget });
     onDone();
@@ -70,46 +98,84 @@ export default function EnvelopeForm({ period, editing, editingCategoryName, onD
         <CategoryPicker id="env-category" value={categoryName} onChange={setCategoryName} />
       </div>
 
-      <div className="field-row">
-        <label htmlFor="env-budgeted">Budget</label>
-        <input
-          id="env-budgeted"
-          type="number"
-          step="0.01"
-          min="0"
-          value={budgeted}
-          onChange={(e) => setBudgeted(e.target.value)}
-          placeholder="400.00"
-          required
-        />
-      </div>
+      {eligibleParents.length > 0 && !currentHasChildren && (
+        <div className="field-row">
+          <label htmlFor="env-parent">Group under</label>
+          <select id="env-parent" value={parentCategoryId} onChange={(e) => setParentCategoryId(e.target.value)}>
+            <option value="">(none — top level)</option>
+            {eligibleParents.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {!(hasTarget && isYearly) && (
+        <div className="field-row">
+          <label htmlFor="env-budgeted">Budget</label>
+          <input
+            id="env-budgeted"
+            type="number"
+            step="0.01"
+            min="0"
+            value={budgeted}
+            onChange={(e) => setBudgeted(e.target.value)}
+            placeholder="400.00"
+            required
+          />
+        </div>
+      )}
 
       <div className="field-row checkbox-row">
         <label>
-          <input type="checkbox" checked={hasTarget} onChange={(e) => setHasTarget(e.target.checked)} />
-          This is a savings goal (sinking fund) with a target balance
+          <input
+            type="checkbox"
+            checked={hasTarget}
+            onChange={(e) => {
+              setHasTarget(e.target.checked);
+              if (!e.target.checked) setIsYearly(false);
+            }}
+          />
+          This is a savings goal with a target amount
         </label>
       </div>
 
       {hasTarget && (
-        <div className="field-row">
-          <label htmlFor="env-target-amount">Target</label>
-          <input
-            id="env-target-amount"
-            type="number"
-            step="0.01"
-            min="0"
-            value={targetAmount}
-            onChange={(e) => setTargetAmount(e.target.value)}
-            placeholder="2000.00"
-          />
-          <input
-            type="date"
-            value={targetDate}
-            onChange={(e) => setTargetDate(e.target.value)}
-            aria-label="Target date (optional)"
-          />
-        </div>
+        <>
+          <div className="field-row checkbox-row">
+            <label>
+              <input type="checkbox" checked={isYearly} onChange={(e) => setIsYearly(e.target.checked)} />
+              Recurs yearly (e.g. gifts, insurance) — resets each year, rather than a one-time goal
+            </label>
+          </div>
+
+          <div className="field-row">
+            <label htmlFor="env-target-amount">{isYearly ? 'Yearly target' : 'Target'}</label>
+            <input
+              id="env-target-amount"
+              type="number"
+              step="0.01"
+              min="0"
+              value={targetAmount}
+              onChange={(e) => setTargetAmount(e.target.value)}
+              placeholder={isYearly ? '1200.00' : '2000.00'}
+            />
+            {!isYearly && (
+              <input
+                type="date"
+                value={targetDate}
+                onChange={(e) => setTargetDate(e.target.value)}
+                aria-label="Target date (optional)"
+              />
+            )}
+          </div>
+
+          {isYearly && (
+            <p className="hint">Required monthly contribution: ${monthlyContribution.toFixed(2)}</p>
+          )}
+        </>
       )}
 
       {error && <p className="form-error">{error}</p>}

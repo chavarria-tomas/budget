@@ -156,7 +156,7 @@ export default function OverviewPage() {
           <h2>Envelopes</h2>
           <EnvelopeList
             computed={envelopesThisPeriod}
-            categoryNameById={categoryNameById}
+            categories={categories ?? []}
             spentHistoryByCategoryId={new Map()}
             readOnly
           />
