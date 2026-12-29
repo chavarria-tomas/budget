@@ -70,7 +70,15 @@ export default function RecurringList({ rules, categoryNameById, transactions, o
                 <button type="button" onClick={() => onEdit(rule)}>
                   Edit
                 </button>
-                <button type="button" onClick={() => deleteRecurringRule(db, rule.id)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const name = rule.payee || categoryNameById.get(rule.categoryId) || 'this rule';
+                    if (window.confirm(`Delete the recurring rule for ${name}? This can't be undone.`)) {
+                      deleteRecurringRule(db, rule.id);
+                    }
+                  }}
+                >
                   Delete
                 </button>
               </td>

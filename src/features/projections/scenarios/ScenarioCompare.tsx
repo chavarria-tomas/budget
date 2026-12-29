@@ -52,7 +52,14 @@ export default function ScenarioCompare({ scenarios, currentPortfolio, annualBur
               <button type="button" onClick={() => onEdit(p.scenario)}>
                 Edit
               </button>
-              <button type="button" onClick={() => deleteScenario(db, p.scenario.id)}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm(`Delete the "${p.scenario.name}" scenario? This can't be undone.`)) {
+                    deleteScenario(db, p.scenario.id);
+                  }
+                }}
+              >
                 Delete
               </button>
             </td>

@@ -71,7 +71,15 @@ export default function EnvelopeList({
                   <button type="button" onClick={() => onEdit(envelope)}>
                     Edit
                   </button>
-                  <button type="button" onClick={() => deleteEnvelope(db, envelope.id)}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const name = categoryNameById.get(envelope.categoryId) ?? 'this envelope';
+                      if (window.confirm(`Delete the ${name} envelope for this period? This can't be undone.`)) {
+                        deleteEnvelope(db, envelope.id);
+                      }
+                    }}
+                  >
                     Delete
                   </button>
                 </span>

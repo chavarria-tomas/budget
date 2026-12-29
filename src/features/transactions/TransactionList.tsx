@@ -92,7 +92,9 @@ export default function TransactionList({ transactions, categoryNameById, onEdit
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  deleteTransaction(db, tx.id);
+                  if (window.confirm(`Delete this transaction (${tx.payee || categoryName})? This can't be undone.`)) {
+                    deleteTransaction(db, tx.id);
+                  }
                 }}
               >
                 Delete
