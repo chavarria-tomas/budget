@@ -3,6 +3,7 @@ import type { Transaction } from './types';
 export interface TransactionFilterState {
   search: string;
   categoryId: string; // '' = all categories
+  tag: string; // '' = all tags
   dateFrom: string;
   dateTo: string;
   amountMin: string;
@@ -12,6 +13,7 @@ export interface TransactionFilterState {
 export const EMPTY_FILTERS: TransactionFilterState = {
   search: '',
   categoryId: '',
+  tag: '',
   dateFrom: '',
   dateTo: '',
   amountMin: '',
@@ -35,6 +37,7 @@ export function filterTransactions(
     if (filters.dateFrom && tx.date < filters.dateFrom) return false;
     if (filters.dateTo && tx.date > filters.dateTo) return false;
     if (filters.categoryId && !tx.splits.some((s) => s.categoryId === filters.categoryId)) return false;
+    if (filters.tag && !tx.tags?.includes(filters.tag)) return false;
     if (min !== undefined && tx.amountOriginal < min) return false;
     if (max !== undefined && tx.amountOriginal > max) return false;
 

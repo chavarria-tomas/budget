@@ -49,6 +49,11 @@ export default function TransactionList({ transactions, categoryNameById, onEdit
                 {tx.isTransfer && <span className="badge">transfer</span>}
                 {tx.fxStatus === 'pending' && <span className="badge badge-warn">fx pending</span>}
                 {tx.needsConfirmation && <span className="badge badge-warn">needs confirmation</span>}
+                {tx.tags?.map((tag) => (
+                  <span className="badge" key={tag}>
+                    #{tag}
+                  </span>
+                ))}
               </div>
             </div>
             <div className={`amount tabular ${tx.amountOriginal < 0 ? 'amount-negative' : 'amount-positive'}`}>

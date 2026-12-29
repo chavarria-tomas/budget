@@ -54,6 +54,15 @@ describe('filterTransactions', () => {
     expect(filterTransactions(transactions, { ...EMPTY_FILTERS, search: 'groceries' }, categoryNameById).map((t) => t.payee)).toEqual(['Whole Foods']);
   });
 
+  it('filters by tag', () => {
+    const tagged = [
+      ...transactions,
+      tx({ date: '2026-02-10', payee: 'Airbnb', amountOriginal: -200, tags: ['vacation'] }),
+    ];
+    const result = filterTransactions(tagged, { ...EMPTY_FILTERS, tag: 'vacation' }, categoryNameById);
+    expect(result.map((t) => t.payee)).toEqual(['Airbnb']);
+  });
+
   it('combines multiple filters with AND semantics', () => {
     const result = filterTransactions(
       transactions,

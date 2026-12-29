@@ -41,6 +41,7 @@ export default function TransactionsPage() {
   }
 
   const filtered = filterTransactions(transactions ?? [], filters, categoryNameById);
+  const allTags = [...new Set((transactions ?? []).flatMap((t) => t.tags ?? []))].sort();
 
   function handleEdit(tx: Transaction) {
     setEditing(tx);
@@ -80,7 +81,7 @@ export default function TransactionsPage() {
         />
       )}
 
-      <TransactionFilters value={filters} onChange={setFilters} categories={categories ?? []} />
+      <TransactionFilters value={filters} onChange={setFilters} categories={categories ?? []} tags={allTags} />
 
       <TransactionList transactions={filtered} categoryNameById={categoryNameById} onEdit={handleEdit} />
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeNetWorthSeries, isCountedInBalance } from './netWorth';
-import { computeSpendingTreemap } from './treemap';
+import { computeSpendingTreemap, computeSpendingByTag } from './treemap';
 import { computeCategoryFlowSankey } from './sankey';
 import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
 import type { Transaction } from '../transactions/types';
@@ -129,6 +129,28 @@ describe('computeSpendingTreemap', () => {
       { name: 'Groceries', value: 60 },
       { name: 'Dining', value: 20 },
     ]);
+  });
+});
+
+describe('computeSpendingByTag', () => {
+  it('sums spend per tag, once per tag on a multi-tagged transaction', () => {
+    const transactions: Transaction[] = [
+      tx({ date: '2026-01-01', amountUsd: -200, tags: ['vacation', 'japan'] }),
+      tx({ date: '2026-01-02', amountUsd: -50, tags: ['vacation'] }),
+      tx({ date: '2026-01-03', amountUsd: -30, tags: [] }), // untagged, ignored
+      tx({ date: '2026-01-04', amountUsd: 1000, tags: ['vacation'] }), // income, ignored
+      tx({ date: '2026-01-05', amountUsd: -40, isTransfer: true, tags: ['vacation'] }), // transfer, ignored
+    ];
+
+    const result = computeSpendingByTag(transactions);
+    expect(result).toEqual([
+      { name: 'vacation', value: 250 },
+      { name: 'japan', value: 200 },
+    ]);
+  });
+
+  it('returns an empty array when nothing is tagged', () => {
+    expect(computeSpendingByTag([tx({ date: '2026-01-01', amountUsd: -10 })])).toEqual([]);
   });
 });
 

@@ -20,6 +20,7 @@ export interface TransactionFormInput {
   transferAccountId?: string;
   needsConfirmation?: boolean; // set by the recurring auto-poster; manual entries are always confirmed
   recurringRuleId?: string;
+  tags?: string[];
 }
 
 // Tries to resolve the FX rate live at save time; only falls back to `pending` if the
@@ -52,6 +53,7 @@ async function buildTransactionPayload(
     transferAccountId: input.isTransfer ? input.transferAccountId : undefined,
     needsConfirmation: input.needsConfirmation ?? false,
     recurringRuleId: input.recurringRuleId,
+    tags: input.tags && input.tags.length > 0 ? input.tags : undefined,
   };
 }
 

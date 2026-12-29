@@ -24,3 +24,22 @@ export function computeSpendingTreemap(
     .map(([categoryId, value]) => ({ name: categoryNameById.get(categoryId) ?? 'Unknown', value }))
     .sort((a, b) => b.value - a.value);
 }
+
+/**
+ * Spend-by-tag totals — tags live on the whole transaction (not per-split like
+ * categories), so this sums the transaction's total spend once per tag it carries
+ * rather than walking splits.
+ */
+export function computeSpendingByTag(transactions: Transaction[]): TreemapNode[] {
+  const totals = new Map<string, number>();
+  for (const tx of transactions) {
+    if (tx.isTransfer || !tx.tags || tx.tags.length === 0) continue;
+    const spend = Math.max(0, -(tx.amountUsd ?? 0));
+    if (spend === 0) continue;
+    for (const tag of tx.tags) {
+      totals.set(tag, (totals.get(tag) ?? 0) + spend);
+    }
+  }
+
+  return [...totals.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+}

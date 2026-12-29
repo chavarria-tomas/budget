@@ -4,9 +4,10 @@ interface TransactionFiltersProps {
   value: TransactionFilterState;
   onChange: (next: TransactionFilterState) => void;
   categories: { id: string; name: string }[];
+  tags: string[];
 }
 
-export default function TransactionFilters({ value, onChange, categories }: TransactionFiltersProps) {
+export default function TransactionFilters({ value, onChange, categories, tags }: TransactionFiltersProps) {
   function set<K extends keyof TransactionFilterState>(key: K, next: TransactionFilterState[K]) {
     onChange({ ...value, [key]: next });
   }
@@ -29,6 +30,16 @@ export default function TransactionFilters({ value, onChange, categories }: Tran
           </option>
         ))}
       </select>
+      {tags.length > 0 && (
+        <select value={value.tag} onChange={(e) => set('tag', e.target.value)} aria-label="Filter by tag">
+          <option value="">All tags</option>
+          {tags.map((tag) => (
+            <option key={tag} value={tag}>
+              #{tag}
+            </option>
+          ))}
+        </select>
+      )}
       <input type="date" value={value.dateFrom} onChange={(e) => set('dateFrom', e.target.value)} aria-label="From date" />
       <input type="date" value={value.dateTo} onChange={(e) => set('dateTo', e.target.value)} aria-label="To date" />
       <input

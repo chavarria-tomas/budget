@@ -54,7 +54,19 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
   const [transferAccountId, setTransferAccountId] = useState(
     editing?.transferAccountId ?? TRANSFER_TARGETS[0].id,
   );
+  const [tags, setTags] = useState<string[]>(editing?.tags ?? []);
+  const [tagDraft, setTagDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  function addTagFromDraft() {
+    const trimmed = tagDraft.trim();
+    if (trimmed && !tags.includes(trimmed)) setTags([...tags, trimmed]);
+    setTagDraft('');
+  }
+
+  function removeTag(tag: string) {
+    setTags(tags.filter((t) => t !== tag));
+  }
 
   const allTransactions = useLiveQuery(() => db.transactions.toArray(), [], []);
   const thisPeriod = currentPeriod();
@@ -143,6 +155,11 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
       })),
     );
 
+    // Commit a not-yet-added tag still sitting in the draft field — pressing submit
+    // without first pressing Enter/comma shouldn't silently drop it.
+    const pendingTag = tagDraft.trim();
+    const finalTags = pendingTag && !tags.includes(pendingTag) ? [...tags, pendingTag] : tags;
+
     const input: TransactionFormInput = {
       date,
       payee: payee || undefined,
@@ -152,6 +169,7 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
       splits: resolvedSplits,
       isTransfer,
       transferAccountId: isTransfer ? transferAccountId : undefined,
+      tags: finalTags,
     };
 
     if (editing) {
@@ -277,6 +295,41 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
       <div className="field-row">
         <label htmlFor="tx-notes">Notes</label>
         <input id="tx-notes" type="text" value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </div>
+
+      <div className="field-row tag-row">
+        <label htmlFor="tx-tag-input">Tags</label>
+        <div className="tag-chips">
+          {tags.map((tag) => (
+            <span className="tag-chip" key={tag}>
+              {tag}
+              <button type="button" onClick={() => removeTag(tag)} aria-label={`Remove tag ${tag}`}>
+                ✕
+              </button>
+            </span>
+          ))}
+          <input
+            id="tx-tag-input"
+            type="text"
+            value={tagDraft}
+            onChange={(e) => {
+              if (e.target.value.endsWith(',')) {
+                setTagDraft(e.target.value.slice(0, -1));
+                addTagFromDraft();
+              } else {
+                setTagDraft(e.target.value);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                addTagFromDraft();
+              }
+            }}
+            onBlur={addTagFromDraft}
+            placeholder="Add a tag, press Enter"
+          />
+        </div>
       </div>
 
       <div className="field-row">

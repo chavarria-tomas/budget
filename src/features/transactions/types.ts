@@ -19,4 +19,8 @@ export interface Transaction {
   transferAccountId?: string;
   recurringRuleId?: string;
   needsConfirmation: boolean;
+  // Free-form, ad-hoc labels — a plain string array rather than a dedicated entity,
+  // since tags are meant to be lightweight (no rename/management UI needed, unlike
+  // categories which anchor budgets).
+  tags?: string[];
 }

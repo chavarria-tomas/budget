@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import { currentPeriod } from '../../core/period';
 import { computeNetWorthSeries } from './netWorth';
-import { computeSpendingTreemap } from './treemap';
+import { computeSpendingTreemap, computeSpendingByTag } from './treemap';
 import { computeCategoryFlowSankey } from './sankey';
 import NetWorthChart from './NetWorthChart';
 import SpendingTreemap from './SpendingTreemap';
@@ -20,6 +20,7 @@ function filterByRange(transactions: Transaction[], range: RangeOption): Transac
 
 export default function ReportsPage() {
   const [range, setRange] = useState<RangeOption>('month');
+  const [selectedTag, setSelectedTag] = useState('');
 
   const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
   const snapshots = useLiveQuery(() => db.balanceSnapshots.toArray(), [], []);
@@ -33,6 +34,13 @@ export default function ReportsPage() {
   const scopedTransactions = filterByRange(transactions ?? [], range);
   const treemapData = computeSpendingTreemap(scopedTransactions, categoryNameById);
   const sankeyData = computeCategoryFlowSankey(scopedTransactions, categoryNameById, accountNameById);
+  const tagTotals = computeSpendingByTag(scopedTransactions);
+  const allTags = [...new Set((transactions ?? []).flatMap((t) => t.tags ?? []))].sort();
+  const tagScopedTransactions = selectedTag
+    ? scopedTransactions.filter((t) => t.tags?.includes(selectedTag))
+    : scopedTransactions.filter((t) => t.tags && t.tags.length > 0);
+  const tagCategoryBreakdown = computeSpendingTreemap(tagScopedTransactions, categoryNameById);
+  const selectedTagTotal = tagTotals.find((t) => t.name === selectedTag)?.value;
 
   return (
     <div>
@@ -55,6 +63,31 @@ export default function ReportsPage() {
 
       <h2>Money flow</h2>
       <CategoryFlowSankey data={sankeyData} />
+
+      {allTags.length > 0 && (
+        <>
+          <h2>By tag</h2>
+          <div className="field-row">
+            <label htmlFor="report-tag">Tag</label>
+            <select id="report-tag" value={selectedTag} onChange={(e) => setSelectedTag(e.target.value)}>
+              <option value="">All tagged transactions</option>
+              {allTags.map((tag) => (
+                <option key={tag} value={tag}>
+                  #{tag}
+                </option>
+              ))}
+            </select>
+            {selectedTag && selectedTagTotal !== undefined && (
+              <span className="hint">Total: ${selectedTagTotal.toFixed(2)}</span>
+            )}
+          </div>
+          {selectedTag ? (
+            <SpendingTreemap data={tagCategoryBreakdown} />
+          ) : (
+            <SpendingTreemap data={tagTotals} />
+          )}
+        </>
+      )}
     </div>
   );
 }
