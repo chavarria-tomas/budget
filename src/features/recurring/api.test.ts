@@ -101,6 +101,25 @@ describe('postDueRecurringRules', () => {
     expect(await db.transactions.count()).toBe(1);
   });
 
+  it('posts a recurring transfer rule as a transfer transaction', async () => {
+    const categoryId = await makeCategory('Investing');
+    await upsertRecurringRule(db, undefined, {
+      categoryId,
+      amountOriginal: -500,
+      currency: 'USD',
+      frequency: { unit: 'month', interval: 1 },
+      nextDueDate: '2026-01-01',
+      active: true,
+      isTransfer: true,
+      transferAccountId: 'account-stocks',
+    });
+
+    await postDueRecurringRules(db, '2026-01-01');
+    const [tx] = await db.transactions.toArray();
+    expect(tx.isTransfer).toBe(true);
+    expect(tx.transferAccountId).toBe('account-stocks');
+  });
+
   it('skips inactive rules', async () => {
     const categoryId = await makeCategory('Cancelled');
     await upsertRecurringRule(db, undefined, {

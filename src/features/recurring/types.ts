@@ -8,4 +8,6 @@ export interface RecurringRule {
   frequency: { unit: 'day' | 'week' | 'month' | 'year'; interval: number };
   nextDueDate: string;
   active: boolean;
+  isTransfer?: boolean;
+  transferAccountId?: string;
 }

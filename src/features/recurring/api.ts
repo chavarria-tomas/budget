@@ -14,6 +14,8 @@ export interface RecurringRuleInput {
   frequency: RecurringRule['frequency'];
   nextDueDate: string;
   active: boolean;
+  isTransfer?: boolean;
+  transferAccountId?: string;
 }
 
 export async function upsertRecurringRule(
@@ -32,6 +34,8 @@ export async function upsertRecurringRule(
     frequency: input.frequency,
     nextDueDate: input.nextDueDate,
     active: input.active,
+    isTransfer: input.isTransfer,
+    transferAccountId: input.isTransfer ? input.transferAccountId : undefined,
   };
   await appendEvent(db, 'recurringRule', ruleId, id ? 'update' : 'create', payload);
 }
@@ -74,7 +78,8 @@ export async function postDueRecurringRules(db: BudgetDB, asOf: string = todayIS
             amountOriginal: rule.amountOriginal,
             currency: rule.currency,
             splits: [{ categoryId: rule.categoryId, amountOriginal: rule.amountOriginal }],
-            isTransfer: false,
+            isTransfer: rule.isTransfer ?? false,
+            transferAccountId: rule.isTransfer ? rule.transferAccountId : undefined,
             needsConfirmation: true,
             recurringRuleId: rule.id,
           });

@@ -3,10 +3,16 @@ import { db } from '../../core/db';
 import { todayISO } from '../../core/period';
 import CategoryPicker from '../categories/CategoryPicker';
 import { getOrCreateCategory } from '../categories/api';
+import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
 import { upsertRecurringRule } from './api';
 import type { RecurringRule } from './types';
 
 const FREQUENCY_UNITS: RecurringRule['frequency']['unit'][] = ['day', 'week', 'month', 'year'];
+
+const TRANSFER_TARGETS = [
+  { id: STOCKS_ACCOUNT_ID, label: 'Stocks' },
+  { id: ACCOUNT_401K_ID, label: '401k' },
+];
 
 interface RecurringFormProps {
   editing?: RecurringRule;
@@ -24,6 +30,12 @@ export default function RecurringForm({ editing, editingCategoryName, onDone, de
   const [unit, setUnit] = useState<RecurringRule['frequency']['unit']>(editing?.frequency.unit ?? 'month');
   const [nextDueDate, setNextDueDate] = useState(editing?.nextDueDate ?? todayISO());
   const [active, setActive] = useState(editing?.active ?? true);
+  // Transfers are rare, so collapsed behind a secondary toggle rather than a checkbox
+  // in the main flow — same pattern as TransactionForm.
+  const [isTransfer, setIsTransfer] = useState(editing?.isTransfer ?? false);
+  const [transferAccountId, setTransferAccountId] = useState(
+    editing?.transferAccountId ?? TRANSFER_TARGETS[0].id,
+  );
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
@@ -54,6 +66,8 @@ export default function RecurringForm({ editing, editingCategoryName, onDone, de
       frequency: { unit, interval: intervalNum },
       nextDueDate,
       active,
+      isTransfer,
+      transferAccountId: isTransfer ? transferAccountId : undefined,
     });
     onDone();
   }
@@ -123,6 +137,28 @@ export default function RecurringForm({ editing, editingCategoryName, onDone, de
           onChange={(e) => setNextDueDate(e.target.value)}
           required
         />
+      </div>
+
+      <div className="field-row">
+        {isTransfer ? (
+          <>
+            <select value={transferAccountId} onChange={(e) => setTransferAccountId(e.target.value)}>
+              {TRANSFER_TARGETS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            <span className="hint">transfer</span>
+            <button type="button" onClick={() => setIsTransfer(false)} aria-label="Remove transfer">
+              ✕
+            </button>
+          </>
+        ) : (
+          <button type="button" className="secondary-link" onClick={() => setIsTransfer(true)}>
+            + This is a transfer to/from Stocks or 401k instead
+          </button>
+        )}
       </div>
 
       <div className="field-row checkbox-row">
