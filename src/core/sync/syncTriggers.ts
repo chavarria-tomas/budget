@@ -32,3 +32,25 @@ export function startSyncTriggers(db: BudgetDB): () => void {
     clearInterval(interval);
   };
 }
+
+const WRITE_DEBOUNCE_MS = 1500;
+let writeDebounceHandle: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Called from appendEvent after every local write, so changes reach other devices
+ * without waiting for the periodic interval or a focus/online event. Debounced so a
+ * burst of writes (a multi-split transaction, CSV import, compaction) coalesces into
+ * one sync instead of one per event. Guarded by the same connected/needsReconnect
+ * check as the other background triggers — a no-op (no timer even scheduled) for the
+ * overwhelmingly common case of sync not being connected, which matters for tests:
+ * appendEvent runs in hundreds of them, and none of those connect sync.
+ */
+export function scheduleSyncAfterWrite(db: BudgetDB): void {
+  const status = getSyncStatus();
+  if (!status.connected || status.needsReconnect) return;
+  if (writeDebounceHandle) clearTimeout(writeDebounceHandle);
+  writeDebounceHandle = setTimeout(() => {
+    writeDebounceHandle = null;
+    void syncNow(db, { interactive: false });
+  }, WRITE_DEBOUNCE_MS);
+}

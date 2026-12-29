@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import type { BudgetDB } from '../db/schema';
-import { startSyncTriggers } from './syncTriggers';
+import { startSyncTriggers, scheduleSyncAfterWrite } from './syncTriggers';
 import * as syncEngine from './syncEngine';
 
 vi.mock('./syncEngine', () => ({
@@ -100,6 +100,67 @@ describe('startSyncTriggers', () => {
     fakeWindow.dispatchEvent(new Event('online'));
     await vi.advanceTimersByTimeAsync(120_000);
 
+    expect(syncEngine.syncNow).not.toHaveBeenCalled();
+  });
+});
+
+describe('scheduleSyncAfterWrite', () => {
+  it('syncs after a debounce delay, so local writes reach other devices without waiting for a periodic/focus trigger', async () => {
+    scheduleSyncAfterWrite(db);
+    expect(syncEngine.syncNow).not.toHaveBeenCalled(); // not immediate
+
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(syncEngine.syncNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('coalesces a burst of writes into a single sync (debounced, not one per call)', async () => {
+    scheduleSyncAfterWrite(db);
+    await vi.advanceTimersByTimeAsync(500);
+    scheduleSyncAfterWrite(db); // resets the debounce window
+    await vi.advanceTimersByTimeAsync(500);
+    scheduleSyncAfterWrite(db);
+
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(syncEngine.syncNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing when sync is not connected', async () => {
+    vi.mocked(syncEngine.getSyncStatus).mockReturnValue({
+      connected: false,
+      spreadsheetId: null,
+      spreadsheetTitle: null,
+      syncing: false,
+      lastSyncedAt: null,
+      lastError: null,
+      pendingCount: 0,
+      needsReconnect: false,
+      lastBackupAt: null,
+      backupCount: 0,
+      backingUp: false,
+    });
+
+    scheduleSyncAfterWrite(db);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(syncEngine.syncNow).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when needsReconnect is set, same as the other background triggers', async () => {
+    vi.mocked(syncEngine.getSyncStatus).mockReturnValue({
+      connected: true,
+      spreadsheetId: 'sheet',
+      spreadsheetTitle: 'Budget',
+      syncing: false,
+      lastSyncedAt: null,
+      lastError: 'expired',
+      pendingCount: 0,
+      needsReconnect: true,
+      lastBackupAt: null,
+      backupCount: 0,
+      backingUp: false,
+    });
+
+    scheduleSyncAfterWrite(db);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(syncEngine.syncNow).not.toHaveBeenCalled();
   });
 });
