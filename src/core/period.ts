@@ -4,6 +4,13 @@ export function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Full-date (not 'YYYY-MM' period) arithmetic — shared by projections and reports. */
+export function shiftDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function currentPeriod(): string {
   return new Date().toISOString().slice(0, 7);
 }

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
+import { todayISO } from '../../core/period';
+import { isCountedInBalance } from '../reports/netWorth';
 import BalanceSnapshotForm from './BalanceSnapshotForm';
 import { ACCOUNT_TYPE_DISPLAY_ORDER } from './constants';
 
@@ -19,18 +21,22 @@ export default function AccountsPage() {
   const snapshots = useLiveQuery(() => db.balanceSnapshots.toArray(), [], []);
   const [snapshotFormFor, setSnapshotFormFor] = useState<string | null>(null);
 
-  function debitBalance(): { amount: number; pendingCount: number } {
+  function debitBalance(): { amount: number; pendingCount: number; pendingIncoming: number } {
+    const asOfDate = todayISO();
     let amount = 0;
     let pendingCount = 0;
+    let pendingIncoming = 0;
     for (const tx of transactions ?? []) {
       if (tx.amountUsd === null) {
         if (tx.fxStatus === 'pending') pendingCount += 1;
         // 'original-only' is a deliberate, permanent exclusion — not awaiting anything
-      } else {
+      } else if (isCountedInBalance(tx, asOfDate)) {
         amount += tx.amountUsd;
+      } else {
+        pendingIncoming += tx.amountUsd;
       }
     }
-    return { amount, pendingCount };
+    return { amount, pendingCount, pendingIncoming };
   }
 
   function latestSnapshot(accountId: string) {
@@ -45,10 +51,11 @@ export default function AccountsPage() {
       <ul className="account-list">
         {(accounts ?? []).map((account) => {
           if (account.type === 'debit') {
-            const { amount, pendingCount } = debitBalance();
+            const { amount, pendingCount, pendingIncoming } = debitBalance();
             return (
               <li key={account.id}>
                 <strong>{account.name}</strong> — ${amount.toFixed(2)}
+                {pendingIncoming > 0 && <span className="hint"> (+${pendingIncoming.toFixed(2)} pending)</span>}
                 {pendingCount > 0 && (
                   <span className="badge badge-warn">{pendingCount} pending fx</span>
                 )}

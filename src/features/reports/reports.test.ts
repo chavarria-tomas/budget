@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeNetWorthSeries } from './netWorth';
+import { computeNetWorthSeries, isCountedInBalance } from './netWorth';
 import { computeSpendingTreemap } from './treemap';
 import { computeCategoryFlowSankey } from './sankey';
 import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
@@ -56,6 +56,44 @@ describe('computeNetWorthSeries', () => {
 
   it('returns an empty series when there is no data', () => {
     expect(computeNetWorthSeries([], [])).toEqual([]);
+  });
+
+  it('defers a future-dated money-in transaction out of the balance, into pendingIncoming', () => {
+    const transactions = [
+      tx({ date: '2026-01-01', amountUsd: 500 }),
+      tx({ date: '2026-06-01', amountUsd: 300 }), // future relative to asOfDate below
+    ];
+    const series = computeNetWorthSeries(transactions, [], '2026-02-01');
+
+    const lastPoint = series.at(-1)!;
+    expect(lastPoint.debitBalance).toBe(500); // the future money-in isn't counted yet
+    expect(lastPoint.pendingIncoming).toBe(300);
+    expect(lastPoint.netWorth).toBe(500); // net worth also excludes it
+  });
+
+  it('does NOT defer a future-dated expense — only future money-in is deferred', () => {
+    const transactions = [
+      tx({ date: '2026-01-01', amountUsd: 500 }),
+      tx({ date: '2026-06-01', amountUsd: -100 }), // future expense, counts immediately
+    ];
+    const series = computeNetWorthSeries(transactions, [], '2026-02-01');
+
+    const lastPoint = series.at(-1)!;
+    expect(lastPoint.debitBalance).toBe(400);
+    expect(lastPoint.pendingIncoming).toBe(0);
+  });
+});
+
+describe('isCountedInBalance', () => {
+  it('excludes only future-dated positive amounts', () => {
+    expect(isCountedInBalance({ date: '2026-06-01', amountUsd: 100 }, '2026-01-01')).toBe(false);
+    expect(isCountedInBalance({ date: '2026-06-01', amountUsd: -100 }, '2026-01-01')).toBe(true);
+    expect(isCountedInBalance({ date: '2025-01-01', amountUsd: 100 }, '2026-01-01')).toBe(true);
+    expect(isCountedInBalance({ date: '2026-01-01', amountUsd: 100 }, '2026-01-01')).toBe(true); // same day counts
+  });
+
+  it('excludes pending-fx (null amountUsd) transactions entirely', () => {
+    expect(isCountedInBalance({ date: '2025-01-01', amountUsd: null }, '2026-01-01')).toBe(false);
   });
 });
 

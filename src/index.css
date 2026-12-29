@@ -468,6 +468,17 @@ a.card-row:hover,
   font-family: var(--font-data);
 }
 
+.budget-used-tile {
+  grid-column: 1 / -1;
+}
+
+.budget-used-tile .top-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  margin: 0.3rem 0;
+}
+
 .tile .sub {
   font-size: 0.72rem;
   color: var(--ink-faint);

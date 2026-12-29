@@ -1,10 +1,6 @@
-/** Full-date (not 'YYYY-MM' period) arithmetic specific to projections' continuous math. */
-
-export function shiftDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
+/** Continuous-date arithmetic for projections — `shiftDays` now lives in core/period.ts since reports needs it too. */
+import { shiftDays } from '../../core/period';
+export { shiftDays };
 
 export function daysBetween(a: string, b: string): number {
   const da = new Date(`${a}T00:00:00Z`).getTime();
