@@ -123,7 +123,39 @@ interface TokenState {
   expiresAt: number;
 }
 
-let tokenState: TokenState | null = null;
+// Session-scoped, not a bare in-memory variable: a page refresh on mobile otherwise
+// forces a brand-new auth handshake every time (no in-memory state survives a reload),
+// and on browsers where the "silent" GIS flow isn't actually silent (third-party
+// cookies blocked), that means a real tap-through dialog on every single refresh.
+// sessionStorage clears the moment the tab/app is fully closed and the token still
+// expires on its own ~1hr lifetime either way — it only closes the reload gap, not the
+// original "never survives a device backup or lingers for days" guarantee.
+const STORAGE_KEY = 'googleAccessToken';
+
+function readStoredToken(): TokenState | null {
+  try {
+    // globalThis, not the bare identifier: sessionStorage doesn't exist at all outside
+    // a browser (e.g. this module's unit tests run in Node), and referencing an
+    // undeclared bare identifier throws a ReferenceError before the try/catch even
+    // applies — a property read on globalThis just evaluates to undefined instead.
+    const raw = globalThis.sessionStorage?.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as TokenState) : null;
+  } catch {
+    return null; // private-browsing/storage-disabled: degrade to in-memory-only below
+  }
+}
+
+function writeStoredToken(state: TokenState | null): void {
+  try {
+    if (!globalThis.sessionStorage) return;
+    if (state) globalThis.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    else globalThis.sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignored — falls back to the in-memory copy only, same as before this change
+  }
+}
+
+let tokenState: TokenState | null = readStoredToken();
 
 export class AuthError extends Error {}
 
@@ -140,6 +172,7 @@ export async function getAccessToken(opts: { interactive: boolean }): Promise<st
   const silent = await requestToken('');
   if (silent.access_token) {
     tokenState = { accessToken: silent.access_token, expiresAt: Date.now() + (silent.expires_in ?? 3600) * 1000 };
+    writeStoredToken(tokenState);
     return tokenState.accessToken;
   }
 
@@ -152,9 +185,11 @@ export async function getAccessToken(opts: { interactive: boolean }): Promise<st
     throw new AuthError(interactive.error ?? 'Authentication failed');
   }
   tokenState = { accessToken: interactive.access_token, expiresAt: Date.now() + (interactive.expires_in ?? 3600) * 1000 };
+  writeStoredToken(tokenState);
   return tokenState.accessToken;
 }
 
 export function clearToken(): void {
   tokenState = null;
+  writeStoredToken(null);
 }
