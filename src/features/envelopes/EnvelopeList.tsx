@@ -4,9 +4,26 @@ import type { EnvelopeComputed } from './rollover';
 import type { Envelope } from './types';
 import type { Category } from '../categories/types';
 import { deleteEnvelope, retryEnvelopeFx } from './api';
+import { moveCategoryInOrder } from '../categories/api';
 import { db } from '../../core/db';
 import Sparkline from '../../ui/Sparkline';
 import ConfirmDialog from '../../ui/ConfirmDialog';
+
+interface MoveContext {
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+}
+
+// Unset until the user first reorders a sibling group, so this falls back to
+// alphabetical until then rather than an arbitrary/undefined order.
+function compareBySortOrder(a: Category | undefined, b: Category | undefined): number {
+  const oa = a?.sortOrder;
+  const ob = b?.sortOrder;
+  if (oa !== undefined && ob !== undefined) return oa - ob;
+  if (oa !== undefined) return -1;
+  if (ob !== undefined) return 1;
+  return (a?.name ?? '').localeCompare(b?.name ?? '');
+}
 
 interface EnvelopeListProps {
   computed: EnvelopeComputed[];
@@ -63,7 +80,7 @@ export default function EnvelopeList({
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   const categoryNameById = new Map(categories.map((c) => [c.id, c.name]));
 
-  function renderRow({ envelope, spent, rolloverIn, remaining }: EnvelopeComputed) {
+  function renderRow({ envelope, spent, rolloverIn, remaining }: EnvelopeComputed, moveCtx?: MoveContext) {
     // Editing replaces this row's content with the form in place, inside the same
     // card, rather than opening a second box stacked below it.
     if (editForm && envelope.id === editingEnvelopeId) {
@@ -80,8 +97,19 @@ export default function EnvelopeList({
     // spend), not to measure it against a target. A $0 denominator would otherwise read
     // as "100%+ over budget" the moment anything is spent, which isn't what's meant.
     const isUnbudgeted = !target && envelope.budgeted === 0;
+    const moveButtons = !readOnly && moveCtx && (
+      <span className="move-buttons">
+        <button type="button" aria-label="Move up" disabled={!moveCtx.onMoveUp} onClick={moveCtx.onMoveUp}>
+          ▲
+        </button>
+        <button type="button" aria-label="Move down" disabled={!moveCtx.onMoveDown} onClick={moveCtx.onMoveDown}>
+          ▼
+        </button>
+      </span>
+    );
     const actions = !readOnly && onEdit && (
       <span className="actions">
+        {moveButtons}
         <button type="button" onClick={() => onEdit(envelope)}>
           Edit
         </button>
@@ -181,7 +209,7 @@ export default function EnvelopeList({
     children: EnvelopeComputed[];
   }
 
-  function renderGroupSummary(unit: EnvelopeGroupUnit, expanded: boolean) {
+  function renderGroupSummary(unit: EnvelopeGroupUnit, expanded: boolean, moveCtx?: MoveContext) {
     // A pure grouping container (no envelope of its own this period) has no row to
     // attach an "Edit" button to otherwise — its only edit path is here, on the
     // header itself.
@@ -223,6 +251,32 @@ export default function EnvelopeList({
             <span className="badge">
               {members.length} envelope{members.length === 1 ? '' : 's'}
             </span>
+            {!readOnly && moveCtx && (
+              <span className="move-buttons">
+                <button
+                  type="button"
+                  aria-label="Move up"
+                  disabled={!moveCtx.onMoveUp}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    moveCtx.onMoveUp?.();
+                  }}
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  aria-label="Move down"
+                  disabled={!moveCtx.onMoveDown}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    moveCtx.onMoveDown?.();
+                  }}
+                >
+                  ▼
+                </button>
+              </span>
+            )}
             {!unit.own && !readOnly && onEditCategory && (
               <button
                 type="button"
@@ -273,14 +327,28 @@ export default function EnvelopeList({
   // still needs a group header even though there's no envelope row to attach it to.
   for (const parentId of byParentId.keys()) topLevelIds.add(parentId);
 
+  // Top-level groups and ungrouped envelopes share one sibling scope (moved relative
+  // to each other); each group's children form their own separate scope.
   const units = [...topLevelIds]
     .map((id) => ({
       id,
       name: categoryNameById.get(id) ?? '—',
       own: mainByCategoryId.get(id),
-      children: byParentId.get(id) ?? [],
+      children: (byParentId.get(id) ?? [])
+        .slice()
+        .sort((a, b) => compareBySortOrder(categoryById.get(a.envelope.categoryId), categoryById.get(b.envelope.categoryId))),
     }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => compareBySortOrder(categoryById.get(a.id), categoryById.get(b.id)));
+
+  const topLevelOrderedIds = units.map((u) => u.id);
+
+  async function moveTopLevel(categoryId: string, direction: 'up' | 'down') {
+    await moveCategoryInOrder(db, categoryId, direction, topLevelOrderedIds);
+  }
+
+  async function moveChild(categoryId: string, direction: 'up' | 'down', siblingIds: string[]) {
+    await moveCategoryInOrder(db, categoryId, direction, siblingIds);
+  }
 
   return (
     <div>
@@ -293,9 +361,14 @@ export default function EnvelopeList({
         }}
         onCancel={() => setPendingDelete(undefined)}
       />
-      {units.map((unit) => {
+      {units.map((unit, index) => {
+        const topLevelMoveCtx: MoveContext = {
+          onMoveUp: index > 0 ? () => moveTopLevel(unit.id, 'up') : undefined,
+          onMoveDown: index < units.length - 1 ? () => moveTopLevel(unit.id, 'down') : undefined,
+        };
+
         if (unit.children.length === 0) {
-          return <div key={unit.id}>{unit.own && renderRow(unit.own)}</div>;
+          return <div key={unit.id}>{unit.own && renderRow(unit.own, topLevelMoveCtx)}</div>;
         }
 
         // Editing a member of a collapsed group forces it open, so the inline edit
@@ -308,16 +381,26 @@ export default function EnvelopeList({
           editingEnvelopeId !== undefined &&
           (unit.own?.envelope.id === editingEnvelopeId || unit.children.some((c) => c.envelope.id === editingEnvelopeId));
         const expanded = expandedGroupIds.has(unit.id) || editingWithinGroup;
+        const childIds = unit.children.map((c) => c.envelope.categoryId);
 
         return (
           <div key={unit.id}>
-            {renderGroupSummary(unit, expanded)}
+            {renderGroupSummary(unit, expanded, topLevelMoveCtx)}
             {expanded && (
               <div className="envelope-group">
+                {/* The container's own row isn't a sibling of anything — its order
+                    among other top-level items is controlled by the group header's
+                    own move buttons above, not here. */}
                 {unit.own && renderRow(unit.own)}
-                {unit.children.map((c) => (
+                {unit.children.map((c, childIndex) => (
                   <div className="envelope-child" key={c.envelope.id}>
-                    {renderRow(c)}
+                    {renderRow(c, {
+                      onMoveUp: childIndex > 0 ? () => moveChild(c.envelope.categoryId, 'up', childIds) : undefined,
+                      onMoveDown:
+                        childIndex < unit.children.length - 1
+                          ? () => moveChild(c.envelope.categoryId, 'down', childIds)
+                          : undefined,
+                    })}
                   </div>
                 ))}
               </div>

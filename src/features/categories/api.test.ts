@@ -1,6 +1,13 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { BudgetDB } from '../../core/db/schema';
-import { createCategory, findCategoryByName, getOrCreateCategory, renameCategory, updateCategory } from './api';
+import {
+  createCategory,
+  findCategoryByName,
+  getOrCreateCategory,
+  moveCategoryInOrder,
+  renameCategory,
+  updateCategory,
+} from './api';
 
 let db: BudgetDB;
 let dbCounter = 0;
@@ -51,6 +58,47 @@ describe('updateCategory', () => {
 
   it('is a no-op for an id that does not exist', async () => {
     await expect(updateCategory(db, 'nonexistent', { parentCategoryId: 'x' })).resolves.toBeUndefined();
+  });
+});
+
+describe('moveCategoryInOrder', () => {
+  it('swaps with the previous sibling and persists sortOrder for the whole group', async () => {
+    const a = await createCategory(db, 'Alpha');
+    const b = await createCategory(db, 'Bravo');
+    const c = await createCategory(db, 'Charlie');
+
+    await moveCategoryInOrder(db, c, 'up', [a, b, c]);
+
+    expect((await db.categories.get(a))?.sortOrder).toBe(0);
+    expect((await db.categories.get(c))?.sortOrder).toBe(1);
+    expect((await db.categories.get(b))?.sortOrder).toBe(2);
+  });
+
+  it('swaps with the next sibling when moving down', async () => {
+    const a = await createCategory(db, 'Alpha');
+    const b = await createCategory(db, 'Bravo');
+
+    await moveCategoryInOrder(db, a, 'down', [a, b]);
+
+    expect((await db.categories.get(a))?.sortOrder).toBe(1);
+    expect((await db.categories.get(b))?.sortOrder).toBe(0);
+  });
+
+  it('is a no-op at the top/bottom boundary', async () => {
+    const a = await createCategory(db, 'Alpha');
+    const b = await createCategory(db, 'Bravo');
+
+    await moveCategoryInOrder(db, a, 'up', [a, b]);
+    await moveCategoryInOrder(db, b, 'down', [a, b]);
+
+    expect((await db.categories.get(a))?.sortOrder).toBeUndefined();
+    expect((await db.categories.get(b))?.sortOrder).toBeUndefined();
+  });
+
+  it('is a no-op for an id not in the sibling list', async () => {
+    const a = await createCategory(db, 'Alpha');
+    await expect(moveCategoryInOrder(db, 'nonexistent', 'up', [a])).resolves.toBeUndefined();
+    expect((await db.categories.get(a))?.sortOrder).toBeUndefined();
   });
 });
 

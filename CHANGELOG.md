@@ -5,6 +5,10 @@ history for full implementation detail.
 
 ## 2026-12-31
 
+- **Added:** Envelopes (and groups) can now be reordered with ▲/▼ buttons instead of
+  always sorting alphabetically — top-level items and groups move relative to each
+  other, and a group's children move within that group independently. The order
+  persists across periods and reloads.
 - **Fixed:** A container category (one with children but no budget of its own) could
   end up listed as its own parent when re-creating its entry after deleting it, which
   then broke its group — and the group's expand/collapse toggle could get stuck

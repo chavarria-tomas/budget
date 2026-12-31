@@ -26,11 +26,33 @@ export async function getOrCreateCategory(db: BudgetDB, name: string): Promise<s
 export async function updateCategory(
   db: BudgetDB,
   categoryId: string,
-  patch: Partial<Pick<Category, 'name' | 'parentCategoryId'>>,
+  patch: Partial<Pick<Category, 'name' | 'parentCategoryId' | 'sortOrder'>>,
 ): Promise<void> {
   const current = await db.categories.get(categoryId);
   if (!current) return;
   await appendEvent(db, 'category', categoryId, 'update', { ...current, ...patch });
+}
+
+/**
+ * Moves a category one step up/down among its displayed siblings — top-level
+ * categories together, or children of the same parent together — and persists
+ * sortOrder = index for every sibling in `siblingIdsInOrder`. That list is always the
+ * order currently on screen (alphabetical fallback or already-custom), so this
+ * self-initializes a full manual order the first time a sibling group is reordered,
+ * rather than requiring a separate one-time migration.
+ */
+export async function moveCategoryInOrder(
+  db: BudgetDB,
+  categoryId: string,
+  direction: 'up' | 'down',
+  siblingIdsInOrder: string[],
+): Promise<void> {
+  const index = siblingIdsInOrder.indexOf(categoryId);
+  const swapWith = direction === 'up' ? index - 1 : index + 1;
+  if (index === -1 || swapWith < 0 || swapWith >= siblingIdsInOrder.length) return;
+  const reordered = [...siblingIdsInOrder];
+  [reordered[index], reordered[swapWith]] = [reordered[swapWith], reordered[index]];
+  await Promise.all(reordered.map((id, i) => updateCategory(db, id, { sortOrder: i })));
 }
 
 /**

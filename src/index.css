@@ -683,6 +683,24 @@ a.tile:hover {
   color: var(--ink-faint);
 }
 
+.move-buttons {
+  display: inline-flex;
+  gap: 0.2rem;
+  margin-right: 0.4rem;
+}
+
+.move-buttons button {
+  font-size: 0.75rem;
+  font-weight: 400;
+  padding: 0.1rem 0.35rem;
+  line-height: 1.4;
+}
+
+.move-buttons button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
 .envelope-row .top-line {
   display: flex;
   justify-content: space-between;
