@@ -75,7 +75,13 @@ export default function EnvelopeForm({
   // One level of nesting only: a category that already has a parent can't itself be
   // chosen as a parent — which also rules out cycles, since anything that's currently
   // a child of this category already has a parent (this one) and is excluded too.
-  const currentCategoryId = editing ? editing.categoryId : undefined;
+  // Resolved by name (not just `editing`) so re-creating an envelope for a category
+  // that already exists — e.g. recreating a deleted "container" entry — still
+  // excludes that category from its own parent list, instead of letting it become
+  // its own parent.
+  const currentCategoryId = editing
+    ? editing.categoryId
+    : categories.find((c) => c.name.trim().toLowerCase() === categoryName.trim().toLowerCase())?.id;
   const eligibleParents = categories.filter((c) => c.id !== currentCategoryId && !c.parentCategoryId);
   // A category that already has children of its own can't be given a parent — that
   // would make a 2-level chain (grandparent → this → its children).

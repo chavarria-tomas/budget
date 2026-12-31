@@ -18,6 +18,11 @@ interface EnvelopeListProps {
   /** The envelope currently being edited — its edit form renders inline right below this row instead of at the bottom of the list. */
   editingEnvelopeId?: string;
   editForm?: ReactNode;
+  /** A parent category with no envelope of its own has no row to attach an edit button
+   * to otherwise — this lets its group header open a category-only (no budget) edit form. */
+  onEditCategory?: (category: Category) => void;
+  editingCategoryId?: string;
+  categoryEditForm?: ReactNode;
 }
 
 function money(n: number): string {
@@ -33,6 +38,9 @@ export default function EnvelopeList({
   readOnly = false,
   editingEnvelopeId,
   editForm,
+  onEditCategory,
+  editingCategoryId,
+  categoryEditForm,
 }: EnvelopeListProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
   // Collapsed by default — a parent with children shows just its rolled-up total until
@@ -174,6 +182,17 @@ export default function EnvelopeList({
   }
 
   function renderGroupSummary(unit: EnvelopeGroupUnit, expanded: boolean) {
+    // A pure grouping container (no envelope of its own this period) has no row to
+    // attach an "Edit" button to otherwise — its only edit path is here, on the
+    // header itself.
+    if (categoryEditForm && unit.id === editingCategoryId) {
+      return (
+        <div className={`envelope-row${readOnly ? '' : ' envelope-card'} envelope-row-editing`} key={unit.id}>
+          {categoryEditForm}
+        </div>
+      );
+    }
+
     const members = unit.own ? [unit.own, ...unit.children] : unit.children;
     const totalBudgeted = members.reduce((sum, c) => sum + c.envelope.budgeted, 0);
     const totalSpent = members.reduce((sum, c) => sum + c.spent, 0);
@@ -204,6 +223,19 @@ export default function EnvelopeList({
             <span className="badge">
               {members.length} envelope{members.length === 1 ? '' : 's'}
             </span>
+            {!unit.own && !readOnly && onEditCategory && (
+              <button
+                type="button"
+                className="secondary-link"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const category = categoryById.get(unit.id);
+                  if (category) onEditCategory(category);
+                }}
+              >
+                Edit category
+              </button>
+            )}
           </span>
           <span className="tabular">
             {money(totalSpent)} / {money(totalBudgeted)}
@@ -222,7 +254,9 @@ export default function EnvelopeList({
   const byParentId = new Map<string, EnvelopeComputed[]>();
   for (const c of computed) {
     const parentId = categoryById.get(c.envelope.categoryId)?.parentCategoryId;
-    if (!parentId) continue;
+    // A category can't be its own parent — ignore it as if unset rather than letting
+    // a category (however it ended up self-referencing) nest inside itself.
+    if (!parentId || parentId === c.envelope.categoryId) continue;
     const bucket = byParentId.get(parentId);
     if (bucket) bucket.push(c);
     else byParentId.set(parentId, [c]);
@@ -266,8 +300,13 @@ export default function EnvelopeList({
 
         // Editing a member of a collapsed group forces it open, so the inline edit
         // form (rendered by renderRow itself) is never hidden behind the toggle.
+        // Guarded on editingEnvelopeId being set — otherwise `unit.own?.envelope.id`
+        // is `undefined` for a group with no own envelope, which would compare equal
+        // to an equally-undefined editingEnvelopeId and force the group permanently
+        // open, with no way to collapse it.
         const editingWithinGroup =
-          unit.own?.envelope.id === editingEnvelopeId || unit.children.some((c) => c.envelope.id === editingEnvelopeId);
+          editingEnvelopeId !== undefined &&
+          (unit.own?.envelope.id === editingEnvelopeId || unit.children.some((c) => c.envelope.id === editingEnvelopeId));
         const expanded = expandedGroupIds.has(unit.id) || editingWithinGroup;
 
         return (

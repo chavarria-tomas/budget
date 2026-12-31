@@ -8,7 +8,9 @@ import { copyEnvelopesToPeriod } from './api';
 import { getYearlyGoal, upsertYearlyGoal, retryYearlyGoalFx } from '../yearlyGoal/api';
 import EnvelopeForm from './EnvelopeForm';
 import EnvelopeList from './EnvelopeList';
+import CategoryForm from '../categories/CategoryForm';
 import type { Envelope } from './types';
+import type { Category } from '../categories/types';
 
 function money(n: number): string {
   return `$${n.toFixed(2)}`;
@@ -18,6 +20,7 @@ export default function EnvelopesPage() {
   const [period, setPeriod] = useState(currentPeriod());
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Envelope | undefined>(undefined);
+  const [editingCategory, setEditingCategory] = useState<Category | undefined>(undefined);
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState('');
   const [goalCurrencyInput, setGoalCurrencyInput] = useState('');
@@ -95,6 +98,14 @@ export default function EnvelopesPage() {
     setShowForm(false);
   }
 
+  function handleEditCategory(category: Category) {
+    setEditingCategory(category);
+  }
+
+  function handleCategoryDone() {
+    setEditingCategory(undefined);
+  }
+
   async function handleCopyPrevious() {
     await copyEnvelopesToPeriod(db, previousPeriod, period);
   }
@@ -110,6 +121,10 @@ export default function EnvelopesPage() {
       defaultCurrency={defaultCurrency ?? 'USD'}
       onDone={handleDone}
     />
+  ) : null;
+
+  const categoryEditForm = editingCategory ? (
+    <CategoryForm category={editingCategory} categories={categories ?? []} onDone={handleCategoryDone} />
   ) : null;
 
   return (
@@ -211,6 +226,9 @@ export default function EnvelopesPage() {
         onEdit={handleEdit}
         editingEnvelopeId={editing?.id}
         editForm={editing ? envelopeForm : undefined}
+        onEditCategory={handleEditCategory}
+        editingCategoryId={editingCategory?.id}
+        categoryEditForm={editingCategory ? categoryEditForm : undefined}
       />
 
       {!editing &&

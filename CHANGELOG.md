@@ -5,6 +5,12 @@ history for full implementation detail.
 
 ## 2026-12-31
 
+- **Fixed:** A container category (one with children but no budget of its own) could
+  end up listed as its own parent when re-creating its entry after deleting it, which
+  then broke its group — and the group's expand/collapse toggle could get stuck
+  permanently open once its own envelope was deleted. Also added an "Edit category"
+  link on a container's group header, so its name/grouping can be changed even with
+  no envelope of its own to attach an edit button to.
 - **Added:** The yearly goal now shows a rough per-month figure alongside the total.
 - **Added:** Envelope budgets can now be left blank to just track spending in a
   category without a target — useful for a parent category that only exists to group
