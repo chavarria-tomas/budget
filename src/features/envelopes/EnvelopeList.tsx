@@ -44,6 +44,16 @@ export default function EnvelopeList({
   const categoryNameById = new Map(categories.map((c) => [c.id, c.name]));
 
   function renderRow({ envelope, spent, rolloverIn, remaining }: EnvelopeComputed) {
+    // Editing replaces this row's content with the form in place, inside the same
+    // card, rather than opening a second box stacked below it.
+    if (editForm && envelope.id === editingEnvelopeId) {
+      return (
+        <div className={`envelope-row${readOnly ? '' : ' envelope-card'} envelope-row-editing`} key={envelope.id}>
+          {editForm}
+        </div>
+      );
+    }
+
     const target = envelope.savingsTarget;
     // `remaining` already reflects the full rollover chain, so for a savings goal
     // (where you're not spending against it monthly) it IS the accumulated balance
@@ -163,7 +173,6 @@ export default function EnvelopeList({
           ) : (
             <div className="envelope-group-header hint">{unit.name} (group)</div>
           )}
-          {unit.own && unit.own.envelope.id === editingEnvelopeId && editForm}
           {unit.children.length > 0 && (
             <div className="envelope-group">
               <div className="envelope-group-total hint">
@@ -173,7 +182,6 @@ export default function EnvelopeList({
               {unit.children.map((c) => (
                 <div className="envelope-child" key={c.envelope.id}>
                   {renderRow(c)}
-                  {c.envelope.id === editingEnvelopeId && editForm}
                 </div>
               ))}
             </div>

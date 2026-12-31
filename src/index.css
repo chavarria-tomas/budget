@@ -647,6 +647,16 @@ a.tile:hover {
   background: var(--surface);
 }
 
+/* The edit form already sits inside an .envelope-card — strip its own box styling so
+   editing reads as one card changing shape, not a second box nested inside the first. */
+.envelope-row-editing .envelope-form {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  max-width: none;
+}
+
 .envelope-group-header {
   font-weight: 600;
   margin-bottom: 0.3rem;
