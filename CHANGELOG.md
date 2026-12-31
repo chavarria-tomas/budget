@@ -1,0 +1,81 @@
+# Changelog
+
+Notable changes to the budget app, newest first. Each entry is user-facing — see git
+history for full implementation detail.
+
+## 2026-12-31
+
+- **Added:** Yearly spending goals — set one overall target per calendar year from a
+  new section on the Envelopes page, which also shows how much is committed across the
+  year's monthly envelopes so far. Creating or editing a monthly envelope now shows a
+  live warning if it would push the year's committed total past the goal.
+- **Added:** Month/Year burn-down charts on Overview — an ideal straight-line spending
+  pace versus actual remaining budget, with a warning banner when trending over pace
+  and a projection of where you'll land by period's end.
+
+## 2026-12-30
+
+- **Fixed:** The Google sign-in token now survives a page refresh (persisted in
+  `sessionStorage` instead of memory only), so mobile reloads no longer force a fresh
+  auth prompt every time. Still clears on full app close and still expires on its own
+  schedule.
+
+## 2026-12-29
+
+- **Added:** Sync now runs automatically after every local change (debounced ~1.5s),
+  instead of waiting for the periodic timer or the app regaining focus/network.
+- **Added:** Overview tiles are clickable, linking through to the relevant detail page
+  (Accounts, Reports, Transactions, Envelopes, or a specific category).
+- **Added:** Transaction tags — free-form labels with a chip-style input, filterable in
+  the transaction list, plus a new "By tag" spending dashboard on Reports.
+- **Added:** Category suggestions in the transaction form now prioritize whatever
+  you've budgeted an envelope for this period.
+- **Added:** Recurring rules can be marked as transfers, same as regular transactions.
+- **Added:** Yearly-recurring envelope goals (e.g. gifts, insurance) that auto-compute
+  the required monthly contribution and reset each year, plus one-level envelope
+  nesting with a rollup total for the parent category.
+- **Added:** Configurable default currency (Settings), and a collapsible "Assumptions"
+  panel on Projections exposing the previously-hardcoded return rate, withdrawal
+  rates, and burn-rate window.
+- **Added:** Required confirmation before deleting a transaction, envelope, recurring
+  rule, or projection scenario.
+- **Added:** Overview's "Next bill due" tile replaced with "This week's activity" and
+  "Biggest category this month"; new "Budgeted this month" progress view. Future-dated
+  incoming money no longer inflates the balance early — shown as "pending" instead.
+- **Fixed:** Renaming an envelope's category was silently creating a duplicate category
+  instead of renaming in place. Envelope cards now use a clearer bordered layout with a
+  more prominent category name.
+
+## 2026-12-28
+
+- **Fixed:** A background sync retry loop that could surface an endless re-auth prompt
+  on mobile browsers with third-party cookies blocked.
+- **Added:** Transaction rows in the list are clickable (not just the Edit button) to
+  open their details.
+- **Added:** A day-to-day Debit balance tile alongside Net worth on Overview.
+- **Fixed:** FX currency lookups were failing for every non-USD transaction after
+  Frankfurter's API moved domains and broke the CORS redirect; currency entry is now
+  collapsed behind a secondary toggle instead of an always-visible field.
+- **Added:** The quick-entry "+" button moved to a thumb-reachable floating button at
+  the bottom-right, on both Overview and Transactions.
+
+## 2026-12-27
+
+- **Added:** Quick-entry "+ Add transaction" button on Overview; the transaction form
+  now defaults to money-out, with a small toggle for money-in, a collapsed
+  secondary-link for the rare account-transfer case, and a fallback to "Uncategorized"
+  instead of blocking submission.
+- **Added:** Weekly rolling backups — up to 4 dated copies of the spreadsheet, kept in
+  Google Drive, with automatic rotation and a manual "Back up now" button.
+- **Changed:** Narrowed the Google OAuth scope from broad Sheets access down to
+  `drive.file`, using Google's own Picker UI to connect to an existing spreadsheet
+  instead of pasting a raw ID — only one (narrow) permission line shows at sign-in now.
+- **Added:** Overview tab regeneration (a human-readable mirror of the data, never read
+  back by the app) and a yearly compaction job that archives old event history into
+  per-year tabs after writing and verifying the archive first.
+- **Added:** Google Sheets sync — OAuth, push/pull engines with HLC-based conflict
+  resolution, and Settings UI to connect a new or existing spreadsheet. This is the
+  foundation the rest of the app's multi-device behavior builds on.
+- Initial commit — local-only event-sourced budgeting app: accounts, transactions with
+  splits, envelope budgeting with rollover, recurring transactions, multi-currency,
+  retirement projections, reports, CSV import/export, and PIN lock.
