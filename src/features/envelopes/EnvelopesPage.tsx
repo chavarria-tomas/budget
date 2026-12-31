@@ -93,6 +93,19 @@ export default function EnvelopesPage() {
     await copyEnvelopesToPeriod(db, previousPeriod, period);
   }
 
+  const envelopeForm = showForm ? (
+    <EnvelopeForm
+      period={period}
+      editing={editing}
+      editingCategoryName={editing ? categoryNameById.get(editing.categoryId) : undefined}
+      categories={categories ?? []}
+      allEnvelopes={allEnvelopes ?? []}
+      yearlyGoalAmount={yearlyGoal?.targetAmountUsd ?? undefined}
+      defaultCurrency={defaultCurrency ?? 'USD'}
+      onDone={handleDone}
+    />
+  ) : null;
+
   return (
     <div>
       <h1>Envelopes</h1>
@@ -187,24 +200,18 @@ export default function EnvelopesPage() {
         categories={categories ?? []}
         spentHistoryByCategoryId={spentHistoryByCategoryId}
         onEdit={handleEdit}
+        editingEnvelopeId={editing?.id}
+        editForm={editing ? envelopeForm : undefined}
       />
 
-      {showForm ? (
-        <EnvelopeForm
-          period={period}
-          editing={editing}
-          editingCategoryName={editing ? categoryNameById.get(editing.categoryId) : undefined}
-          categories={categories ?? []}
-          allEnvelopes={allEnvelopes ?? []}
-          yearlyGoalAmount={yearlyGoal?.targetAmountUsd ?? undefined}
-          defaultCurrency={defaultCurrency ?? 'USD'}
-          onDone={handleDone}
-        />
-      ) : (
-        <button type="button" onClick={() => setShowForm(true)}>
-          Add envelope
-        </button>
-      )}
+      {!editing &&
+        (showForm ? (
+          envelopeForm
+        ) : (
+          <button type="button" onClick={() => setShowForm(true)}>
+            Add envelope
+          </button>
+        ))}
     </div>
   );
 }

@@ -5,6 +5,8 @@ history for full implementation detail.
 
 ## 2026-12-31
 
+- **Fixed:** Editing an envelope opened the form at the bottom of the list instead of
+  right under the row you clicked — it now appears inline, directly below that envelope.
 - **Fixed:** "Today"/"this period" were computed from UTC instead of your local wall
   clock — late evening on the last day of a month (or year) could silently assign new
   envelopes, transactions, and the yearly goal's "committed" total to the *next*

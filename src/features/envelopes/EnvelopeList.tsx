@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { EnvelopeComputed } from './rollover';
 import type { Envelope } from './types';
@@ -15,6 +15,9 @@ interface EnvelopeListProps {
   onEdit?: (envelope: Envelope) => void;
   /** Hides edit/delete actions — for read-only contexts like the Overview page. */
   readOnly?: boolean;
+  /** The envelope currently being edited — its edit form renders inline right below this row instead of at the bottom of the list. */
+  editingEnvelopeId?: string;
+  editForm?: ReactNode;
 }
 
 function money(n: number): string {
@@ -28,6 +31,8 @@ export default function EnvelopeList({
   spentHistoryByCategoryId,
   onEdit,
   readOnly = false,
+  editingEnvelopeId,
+  editForm,
 }: EnvelopeListProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
 
@@ -158,6 +163,7 @@ export default function EnvelopeList({
           ) : (
             <div className="envelope-group-header hint">{unit.name} (group)</div>
           )}
+          {unit.own && unit.own.envelope.id === editingEnvelopeId && editForm}
           {unit.children.length > 0 && (
             <div className="envelope-group">
               <div className="envelope-group-total hint">
@@ -167,6 +173,7 @@ export default function EnvelopeList({
               {unit.children.map((c) => (
                 <div className="envelope-child" key={c.envelope.id}>
                   {renderRow(c)}
+                  {c.envelope.id === editingEnvelopeId && editForm}
                 </div>
               ))}
             </div>
