@@ -65,15 +65,19 @@ export default function RecurringList({ rules, categoryNameById, transactions, o
             <tr key={rule.id} className={rule.active ? undefined : 'inactive-row'}>
               <td>{rule.payee || '—'}</td>
               <td>{categoryNameById.get(rule.categoryId) ?? '—'}</td>
-              <td>{money(rule.amountOriginal)}</td>
+              <td>
+                {money(rule.amountOriginal)} {rule.currency}
+              </td>
               <td>{frequencyLabel(rule.frequency)}</td>
               <td>{rule.active ? rule.nextDueDate : <span className="hint">inactive</span>}</td>
               <td>
                 {lastPosted ? (
                   <>
-                    {lastPosted.date}: {money(lastPosted.amountOriginal)}
+                    {lastPosted.date}: {money(lastPosted.amountOriginal)} {lastPosted.currency}
                     {mismatch && (
-                      <span className="badge badge-warn">expected {money(rule.amountOriginal)}</span>
+                      <span className="badge badge-warn">
+                        expected {money(rule.amountOriginal)} {rule.currency}
+                      </span>
                     )}
                   </>
                 ) : (

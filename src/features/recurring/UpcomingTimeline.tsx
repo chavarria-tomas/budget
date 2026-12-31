@@ -29,7 +29,7 @@ export default function UpcomingTimeline({ rules, categoryNameById, occurrencesP
       {items.map(({ date, rule }, i) => (
         <li key={`${rule.id}-${date}-${i}`}>
           <strong>{date}</strong> — {rule.payee || categoryNameById.get(rule.categoryId) || 'Recurring'} (
-          {categoryNameById.get(rule.categoryId) ?? '—'}): {money(rule.amountOriginal)}
+          {categoryNameById.get(rule.categoryId) ?? '—'}): {money(rule.amountOriginal)} {rule.currency}
         </li>
       ))}
     </ul>

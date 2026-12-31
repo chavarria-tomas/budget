@@ -170,7 +170,7 @@ export default function EnvelopeList({
           </span>
           <span className="tabular">
             {money(spent)} / {money(envelope.budgeted)}
-            {envelope.currency && envelope.currency !== 'USD' && (
+            {envelope.currency && (
               <div className="sub">
                 {(envelope.budgetedOriginal ?? envelope.budgeted).toFixed(2)} {envelope.currency}
                 {envelope.fxStatus === 'pending' && (

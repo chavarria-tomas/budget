@@ -5,6 +5,12 @@ history for full implementation detail.
 
 ## 2026-12-31
 
+- **Fixed:** Several money values only showed their currency code when it happened to
+  differ from USD — an envelope's own amount, a yearly goal's target, a recurring
+  rule's amount (list and upcoming timeline), and a transaction's amount on a
+  category's detail page all rendered as a bare, unlabeled number otherwise. They now
+  always show their currency, so a value in your default currency is just as
+  unambiguous as one you explicitly entered in something else.
 - **Fixed:** A container category's own "no budget set" row rendered indented inside
   the same block as its actual children, reading as if the category had nested itself
   under itself. It now sits above that indented block instead, clearly separate from

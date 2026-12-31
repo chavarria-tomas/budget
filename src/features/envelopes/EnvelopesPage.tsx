@@ -162,10 +162,8 @@ export default function EnvelopesPage() {
           <div className="field-row">
             {yearlyGoal ? (
               <span className="tabular">
-                {money(committedThisYear)} committed of{' '}
-                {yearlyGoal.currency === 'USD'
-                  ? money(yearlyGoal.targetAmountUsd ?? yearlyGoal.targetAmountOriginal)
-                  : `${yearlyGoal.targetAmountOriginal.toFixed(2)} ${yearlyGoal.currency}`}
+                {money(committedThisYear)} committed of {yearlyGoal.targetAmountOriginal.toFixed(2)}{' '}
+                {yearlyGoal.currency}
                 {yearlyGoal.currency !== 'USD' && yearlyGoal.targetAmountUsd !== null && (
                   <> (≈ {money(yearlyGoal.targetAmountUsd)})</>
                 )}

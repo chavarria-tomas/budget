@@ -88,7 +88,7 @@ export default function CategoryDetailPage() {
                 <td>{tx.date}</td>
                 <td>{tx.payee || '—'}</td>
                 <td className={split.amountOriginal < 0 ? 'amount-negative' : 'amount-positive'}>
-                  {money(split.amountOriginal)}
+                  {money(split.amountOriginal)} {tx.currency}
                   {tx.splits.length > 1 && <span className="badge">split</span>}
                 </td>
               </tr>
