@@ -5,6 +5,10 @@ history for full implementation detail.
 
 ## 2026-12-31
 
+- **Fixed:** A container category's own "no budget set" row rendered indented inside
+  the same block as its actual children, reading as if the category had nested itself
+  under itself. It now sits above that indented block instead, clearly separate from
+  its children.
 - **Added:** Creating a new envelope can now also set up a recurring transaction for
   it in the same step — the amount defaults to the envelope's own budget (negated),
   so it just needs a payee, cadence, and next-due date confirmed.

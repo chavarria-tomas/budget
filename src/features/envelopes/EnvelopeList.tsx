@@ -386,12 +386,15 @@ export default function EnvelopeList({
         return (
           <div key={unit.id}>
             {renderGroupSummary(unit, expanded, topLevelMoveCtx)}
-            {expanded && (
+            {/* The container's own row sits outside the indented block below — it's
+                the group header's own direct spend, not one of its children, and
+                indenting it alongside them reads as "nested under itself" (its own
+                row, labeled with the same name as the header right above it). Its
+                order among other top-level items is controlled by the group header's
+                own move buttons, not here. */}
+            {expanded && unit.own && renderRow(unit.own)}
+            {expanded && unit.children.length > 0 && (
               <div className="envelope-group">
-                {/* The container's own row isn't a sibling of anything — its order
-                    among other top-level items is controlled by the group header's
-                    own move buttons above, not here. */}
-                {unit.own && renderRow(unit.own)}
                 {unit.children.map((c, childIndex) => (
                   <div className="envelope-child" key={c.envelope.id}>
                     {renderRow(c, {
