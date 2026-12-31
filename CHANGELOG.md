@@ -12,6 +12,12 @@ history for full implementation detail.
 - **Added:** Month/Year burn-down charts on Overview — an ideal straight-line spending
   pace versus actual remaining budget, with a warning banner when trending over pace
   and a projection of where you'll land by period's end.
+- **Added:** The yearly goal can now be set in any currency, not just an implicit
+  USD — shown alongside its USD-converted equivalent, which is what the burn-down
+  chart and committed-budget comparisons actually use.
+- **Added:** Non-USD transactions in the list now show their USD equivalent
+  underneath, using the rate as of the transaction's own date (already stored, not a
+  live re-conversion).
 
 ## 2026-12-30
 

@@ -14,6 +14,14 @@ function formatAmount(tx: Transaction): string {
   return `${sign}${Math.abs(tx.amountOriginal).toFixed(2)} ${tx.currency}`;
 }
 
+// amountUsd is already the rate as of this transaction's own date (resolved at save
+// time), not a live rate — showing it is free, not a new conversion.
+function formatUsdEquivalent(tx: Transaction): string | null {
+  if (tx.currency === 'USD' || tx.amountUsd === null) return null;
+  const sign = tx.amountUsd < 0 ? '-' : '';
+  return `${sign}$${Math.abs(tx.amountUsd).toFixed(2)}`;
+}
+
 export default function TransactionList({ transactions, categoryNameById, onEdit }: TransactionListProps) {
   if (transactions.length === 0) {
     return <p>No transactions match — try adjusting the filters, or add a new one above.</p>;
@@ -58,6 +66,7 @@ export default function TransactionList({ transactions, categoryNameById, onEdit
             </div>
             <div className={`amount tabular ${tx.amountOriginal < 0 ? 'amount-negative' : 'amount-positive'}`}>
               {formatAmount(tx)}
+              {formatUsdEquivalent(tx) && <div className="sub">≈ {formatUsdEquivalent(tx)}</div>}
             </div>
             <div className="actions">
               {tx.needsConfirmation && (
