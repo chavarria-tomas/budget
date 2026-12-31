@@ -82,11 +82,12 @@ export default function OverviewPage() {
     totalBudgeted > 0
       ? computeBurndown(transactions ?? [], totalBudgeted, `${thisPeriod}-01`, monthEnd, today)
       : undefined;
-  const yearBurndown = yearlyGoal
-    ? computeBurndown(transactions ?? [], yearlyGoal.targetAmount, `${thisYear}-01-01`, `${thisYear}-12-31`, today)
+  const yearlyGoalUsd = yearlyGoal?.targetAmountUsd ?? undefined; // null while fx is still pending
+  const yearBurndown = yearlyGoalUsd
+    ? computeBurndown(transactions ?? [], yearlyGoalUsd, `${thisYear}-01-01`, `${thisYear}-12-31`, today)
     : undefined;
   const activeBurndown = burndownView === 'month' ? monthBurndown : yearBurndown;
-  const activeTarget = burndownView === 'month' ? totalBudgeted : (yearlyGoal?.targetAmount ?? 0);
+  const activeTarget = burndownView === 'month' ? totalBudgeted : (yearlyGoalUsd ?? 0);
 
   const recentTransactions = (transactions ?? []).slice(0, 5);
 
@@ -200,6 +201,11 @@ export default function OverviewPage() {
           burndownView === 'month' ? (
             <p className="hint">
               No budget set for this month yet. <Link to="/envelopes">Add one on the Envelopes page →</Link>
+            </p>
+          ) : yearlyGoal?.fxStatus === 'pending' ? (
+            <p className="hint">
+              Your yearly goal's currency conversion is still pending.{' '}
+              <Link to="/envelopes">Retry it on the Envelopes page →</Link>
             </p>
           ) : (
             <p className="hint">

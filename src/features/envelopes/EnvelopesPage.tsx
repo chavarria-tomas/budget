@@ -2,9 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import { currentPeriod, shiftPeriod, formatPeriodLabel } from '../../core/period';
+import { getDefaultCurrency } from '../../core/settings/currencyPreference';
 import { computeCategoryEnvelopes, type EnvelopeComputed } from './rollover';
 import { copyEnvelopesToPeriod } from './api';
-import { getYearlyGoal, upsertYearlyGoal } from '../yearlyGoal/api';
+import { getYearlyGoal, upsertYearlyGoal, retryYearlyGoalFx } from '../yearlyGoal/api';
 import EnvelopeForm from './EnvelopeForm';
 import EnvelopeList from './EnvelopeList';
 import type { Envelope } from './types';
@@ -19,6 +20,7 @@ export default function EnvelopesPage() {
   const [editing, setEditing] = useState<Envelope | undefined>(undefined);
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState('');
+  const [goalCurrencyInput, setGoalCurrencyInput] = useState('');
 
   // All envelopes/transactions (not just this period) are needed so the rollover chain
   // for every category can be walked regardless of which period is currently in view.
@@ -26,9 +28,13 @@ export default function EnvelopesPage() {
   const allTransactions = useLiveQuery(() => db.transactions.toArray(), [], []);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
   const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]));
+  const defaultCurrency = useLiveQuery(() => getDefaultCurrency(db), []);
 
   const year = period.slice(0, 4);
   const yearlyGoal = useLiveQuery(() => getYearlyGoal(db, year), [year]);
+  // Monthly envelope budgets are always USD (see Envelope.budgeted) — this is the
+  // figure the goal is actually compared against, regardless of what currency the
+  // goal itself was entered in.
   const committedThisYear = (allEnvelopes ?? [])
     .filter((e) => e.period.startsWith(year))
     .reduce((sum, e) => sum + e.budgeted, 0);
@@ -37,7 +43,7 @@ export default function EnvelopesPage() {
     e.preventDefault();
     const amount = Number(goalInput);
     if (!Number.isFinite(amount) || amount < 0) return;
-    await upsertYearlyGoal(db, year, amount);
+    await upsertYearlyGoal(db, year, amount, goalCurrencyInput.trim().toUpperCase() || 'USD');
     setEditingGoal(false);
   }
 
@@ -104,6 +110,14 @@ export default function EnvelopesPage() {
               aria-label="Yearly goal amount"
               autoFocus
             />
+            <input
+              type="text"
+              value={goalCurrencyInput}
+              onChange={(e) => setGoalCurrencyInput(e.target.value)}
+              maxLength={3}
+              className="currency-input"
+              aria-label="Yearly goal currency"
+            />
             <button type="submit">Save</button>
             <button type="button" onClick={() => setEditingGoal(false)}>
               Cancel
@@ -113,7 +127,22 @@ export default function EnvelopesPage() {
           <div className="field-row">
             {yearlyGoal ? (
               <span className="tabular">
-                {money(committedThisYear)} committed of {money(yearlyGoal.targetAmount)}
+                {money(committedThisYear)} committed of{' '}
+                {yearlyGoal.currency === 'USD'
+                  ? money(yearlyGoal.targetAmountUsd ?? yearlyGoal.targetAmountOriginal)
+                  : `${yearlyGoal.targetAmountOriginal.toFixed(2)} ${yearlyGoal.currency}`}
+                {yearlyGoal.currency !== 'USD' && yearlyGoal.targetAmountUsd !== null && (
+                  <> (≈ {money(yearlyGoal.targetAmountUsd)})</>
+                )}
+                {yearlyGoal.fxStatus === 'pending' && (
+                  <>
+                    {' '}
+                    <span className="badge badge-warn">fx pending</span>{' '}
+                    <button type="button" onClick={() => retryYearlyGoalFx(db, year)}>
+                      Retry fx
+                    </button>
+                  </>
+                )}
               </span>
             ) : (
               <span className="hint">No yearly goal set.</span>
@@ -121,7 +150,8 @@ export default function EnvelopesPage() {
             <button
               type="button"
               onClick={() => {
-                setGoalInput(yearlyGoal ? String(yearlyGoal.targetAmount) : '');
+                setGoalInput(yearlyGoal ? String(yearlyGoal.targetAmountOriginal) : '');
+                setGoalCurrencyInput(yearlyGoal?.currency ?? defaultCurrency ?? 'USD');
                 setEditingGoal(true);
               }}
             >
@@ -161,7 +191,7 @@ export default function EnvelopesPage() {
           editingCategoryName={editing ? categoryNameById.get(editing.categoryId) : undefined}
           categories={categories ?? []}
           allEnvelopes={allEnvelopes ?? []}
-          yearlyGoalAmount={yearlyGoal?.targetAmount}
+          yearlyGoalAmount={yearlyGoal?.targetAmountUsd ?? undefined}
           onDone={handleDone}
         />
       ) : (
