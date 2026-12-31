@@ -22,6 +22,8 @@ export function tableFor(db: BudgetDB, entityType: EntityType): Table<any, strin
       return db.balanceSnapshots;
     case 'scenario':
       return db.scenarios;
+    case 'yearlyGoal':
+      return db.yearlyGoals;
   }
 }
 
@@ -59,6 +61,7 @@ export async function rebuildAll(db: BudgetDB): Promise<void> {
     db.recurringRules.clear(),
     db.balanceSnapshots.clear(),
     db.scenarios.clear(),
+    db.yearlyGoals.clear(),
   ]);
 
   const all = await db.events.toArray();

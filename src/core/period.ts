@@ -11,6 +11,12 @@ export function shiftDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+export function daysBetween(a: string, b: string): number {
+  const da = new Date(`${a}T00:00:00Z`).getTime();
+  const db = new Date(`${b}T00:00:00Z`).getTime();
+  return Math.round((db - da) / 86_400_000);
+}
+
 export function currentPeriod(): string {
   return new Date().toISOString().slice(0, 7);
 }

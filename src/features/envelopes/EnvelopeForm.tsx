@@ -11,10 +11,20 @@ interface EnvelopeFormProps {
   editing?: Envelope;
   editingCategoryName?: string;
   categories: Category[];
+  allEnvelopes: Envelope[];
+  yearlyGoalAmount?: number;
   onDone: () => void;
 }
 
-export default function EnvelopeForm({ period, editing, editingCategoryName, categories, onDone }: EnvelopeFormProps) {
+export default function EnvelopeForm({
+  period,
+  editing,
+  editingCategoryName,
+  categories,
+  allEnvelopes,
+  yearlyGoalAmount,
+  onDone,
+}: EnvelopeFormProps) {
   const [categoryName, setCategoryName] = useState(editingCategoryName ?? '');
   const [budgeted, setBudgeted] = useState(editing ? String(editing.budgeted) : '');
   const [hasTarget, setHasTarget] = useState(Boolean(editing?.savingsTarget));
@@ -29,6 +39,20 @@ export default function EnvelopeForm({ period, editing, editingCategoryName, cat
   const [error, setError] = useState<string | null>(null);
 
   const monthlyContribution = Number(targetAmount) > 0 ? Number(targetAmount) / 12 : 0;
+
+  // Reactive, not just "on submit" — the user sees the overage as soon as it would
+  // apply, not only after clicking Add. Non-blocking: a monthly overage might be
+  // entirely intentional, so this is informational only, never a validation error.
+  const budgetedForWarning = hasTarget && isYearly ? monthlyContribution : Number(budgeted) || 0;
+  const year = period.slice(0, 4);
+  const committedElsewhereThisYear = allEnvelopes
+    .filter((e) => e.period.startsWith(year) && e.id !== editing?.id)
+    .reduce((sum, e) => sum + e.budgeted, 0);
+  const projectedYearTotal = committedElsewhereThisYear + budgetedForWarning;
+  const yearlyOverage =
+    yearlyGoalAmount !== undefined && projectedYearTotal > yearlyGoalAmount
+      ? projectedYearTotal - yearlyGoalAmount
+      : 0;
 
   // One level of nesting only: a category that already has a parent can't itself be
   // chosen as a parent — which also rules out cycles, since anything that's currently
@@ -176,6 +200,13 @@ export default function EnvelopeForm({ period, editing, editingCategoryName, cat
             <p className="hint">Required monthly contribution: ${monthlyContribution.toFixed(2)}</p>
           )}
         </>
+      )}
+
+      {yearlyOverage > 0 && (
+        <p className="form-error">
+          This puts {year}'s committed budgets at ${projectedYearTotal.toFixed(2)} — ${yearlyOverage.toFixed(2)} over
+          your ${yearlyGoalAmount!.toFixed(2)} yearly goal.
+        </p>
       )}
 
       {error && <p className="form-error">{error}</p>}

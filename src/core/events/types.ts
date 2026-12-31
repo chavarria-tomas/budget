@@ -13,7 +13,8 @@ export type EntityType =
   | 'category'
   | 'recurringRule'
   | 'balanceSnapshot'
-  | 'scenario';
+  | 'scenario'
+  | 'yearlyGoal';
 
 export type Op = 'create' | 'update' | 'delete';
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
 import { db } from '../../core/db';
@@ -6,12 +6,19 @@ import { currentPeriod, shiftPeriod, shiftDays, todayISO } from '../../core/peri
 import { getDefaultCurrency } from '../../core/settings/currencyPreference';
 import { computeNetWorthSeries } from '../reports/netWorth';
 import { computeSpendingTreemap } from '../reports/treemap';
+import { computeBurndown } from '../reports/burndown';
 import { computeEnvelopesForPeriod } from '../envelopes/rollover';
+import { getYearlyGoal } from '../yearlyGoal/api';
 import EnvelopeList from '../envelopes/EnvelopeList';
 import TransactionList from '../transactions/TransactionList';
 import TransactionForm from '../transactions/TransactionForm';
 import Sparkline from '../../ui/Sparkline';
 import type { Transaction } from '../transactions/types';
+
+// Lazy: Nivo isn't needed for any core data-entry flow, and Overview (unlike Reports)
+// isn't itself behind a route-level lazy boundary — pulling the chart in eagerly here
+// would drag the whole charting library into the main bundle for every page load.
+const BurndownChart = lazy(() => import('../reports/BurndownChart'));
 
 function money(n: number): string {
   const sign = n < 0 ? '-' : '';
@@ -21,6 +28,7 @@ function money(n: number): string {
 export default function OverviewPage() {
   const [editing, setEditing] = useState<Transaction | undefined>(undefined);
   const [showForm, setShowForm] = useState(false);
+  const [burndownView, setBurndownView] = useState<'month' | 'year'>('month');
 
   const transactions = useLiveQuery(() => db.transactions.orderBy('date').reverse().toArray(), [], []);
   const snapshots = useLiveQuery(() => db.balanceSnapshots.toArray(), [], []);
@@ -66,6 +74,19 @@ export default function OverviewPage() {
   const totalBudgeted = envelopesThisPeriod.reduce((sum, e) => sum + e.envelope.budgeted, 0);
   const totalSpent = envelopesThisPeriod.reduce((sum, e) => sum + e.spent, 0);
   const budgetUsedRatio = totalBudgeted > 0 ? Math.min(1, Math.max(0, totalSpent / totalBudgeted)) : 0;
+
+  const thisYear = thisPeriod.slice(0, 4);
+  const yearlyGoal = useLiveQuery(() => getYearlyGoal(db, thisYear), [thisYear]);
+  const monthEnd = shiftDays(`${shiftPeriod(thisPeriod, 1)}-01`, -1);
+  const monthBurndown =
+    totalBudgeted > 0
+      ? computeBurndown(transactions ?? [], totalBudgeted, `${thisPeriod}-01`, monthEnd, today)
+      : undefined;
+  const yearBurndown = yearlyGoal
+    ? computeBurndown(transactions ?? [], yearlyGoal.targetAmount, `${thisYear}-01-01`, `${thisYear}-12-31`, today)
+    : undefined;
+  const activeBurndown = burndownView === 'month' ? monthBurndown : yearBurndown;
+  const activeTarget = burndownView === 'month' ? totalBudgeted : (yearlyGoal?.targetAmount ?? 0);
 
   const recentTransactions = (transactions ?? []).slice(0, 5);
 
@@ -152,6 +173,53 @@ export default function OverviewPage() {
             />
           </div>
         </Link>
+      </div>
+
+      <div className="burndown-section">
+        <div className="burndown-header">
+          <h2>Burn-down</h2>
+          <div className="view-toggle">
+            <button
+              type="button"
+              className={burndownView === 'month' ? 'active' : undefined}
+              onClick={() => setBurndownView('month')}
+            >
+              Month
+            </button>
+            <button
+              type="button"
+              className={burndownView === 'year' ? 'active' : undefined}
+              onClick={() => setBurndownView('year')}
+            >
+              Year
+            </button>
+          </div>
+        </div>
+
+        {!activeBurndown ? (
+          burndownView === 'month' ? (
+            <p className="hint">
+              No budget set for this month yet. <Link to="/envelopes">Add one on the Envelopes page →</Link>
+            </p>
+          ) : (
+            <p className="hint">
+              No yearly goal set yet. <Link to="/envelopes">Set one on the Envelopes page →</Link>
+            </p>
+          )
+        ) : (
+          <>
+            {activeBurndown.isOverPace && (
+              <p className="form-error">
+                Trending over budget — at this pace you'll spend ~{money(activeBurndown.projectedTotal)} by{' '}
+                {burndownView === 'month' ? monthEnd : `${thisYear}-12-31`}, {money(activeBurndown.projectedTotal - activeTarget)}{' '}
+                over your {money(activeTarget)} target.
+              </p>
+            )}
+            <Suspense fallback={<p>Loading chart…</p>}>
+              <BurndownChart data={activeBurndown} />
+            </Suspense>
+          </>
+        )}
       </div>
 
       <div className="dash-grid">

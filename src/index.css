@@ -226,6 +226,19 @@ select {
   margin-bottom: 1rem;
 }
 
+.yearly-goal-section {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  margin-bottom: 1.25rem;
+}
+
+.yearly-goal-section h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
 .envelope-table,
 .recurring-table,
 .transaction-table,
@@ -616,6 +629,45 @@ a.tile:hover {
   margin-top: 0.3rem;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.burndown-section {
+  margin-bottom: 1.5rem;
+}
+
+.burndown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.burndown-header h2 {
+  margin: 0;
+}
+
+.view-toggle {
+  display: flex;
+  gap: 0;
+}
+
+.view-toggle button {
+  border-radius: 0;
+  color: var(--ink-muted);
+}
+
+.view-toggle button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.view-toggle button:last-child {
+  border-radius: 0 6px 6px 0;
+  border-left: none;
+}
+
+.view-toggle button.active {
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .dash-grid {
