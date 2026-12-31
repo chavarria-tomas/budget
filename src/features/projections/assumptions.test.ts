@@ -20,6 +20,7 @@ describe('projection assumptions', () => {
       preserveCapitalRate: 0.025,
       spendDownRate: 0.06,
       burnRateTrailingMonths: 6,
+      returnVolatility: 0.12,
     };
     await setProjectionAssumptions(db, custom);
     expect(await getProjectionAssumptions(db)).toEqual(custom);

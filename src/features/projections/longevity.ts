@@ -1,0 +1,127 @@
+import { todayISO } from '../../core/period';
+import { yearsBetween } from './dateMath';
+
+// Deterministic PRNG (mulberry32) rather than Math.random — keeps the Monte Carlo
+// result stable across re-renders of the same inputs (no flicker as the user types
+// elsewhere on the page) and makes this testable without mocking randomness.
+function mulberry32(seed: number): () => number {
+  let a = seed;
+  return function random() {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function randomNormal(rand: () => number, mean: number, stdev: number): number {
+  // Box-Muller transform. u1 is floored away from 0 since log(0) is -Infinity.
+  const u1 = Math.max(rand(), 1e-9);
+  const u2 = rand();
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  return mean + stdev * z;
+}
+
+function median(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
+/** Runs one year-by-year path forward, withdrawing `annualBurnRate` at the end of each year. Once a path hits 0 it's treated as fully depleted (no further negative net worth). */
+function runPath(
+  currentPortfolio: number,
+  annualBurnRate: number,
+  wholeYears: number,
+  fractionalYear: number,
+  nextReturn: () => number,
+): { endingBalance: number; depleted: boolean } {
+  let balance = currentPortfolio;
+  let depleted = false;
+  for (let year = 0; year < wholeYears; year++) {
+    balance = balance * (1 + nextReturn()) - annualBurnRate;
+    if (balance <= 0) {
+      balance = 0;
+      depleted = true;
+      break;
+    }
+  }
+  if (!depleted && fractionalYear > 0) {
+    balance = balance * (1 + nextReturn()) ** fractionalYear - annualBurnRate * fractionalYear;
+    if (balance <= 0) {
+      balance = 0;
+      depleted = true;
+    }
+  }
+  return { endingBalance: balance, depleted };
+}
+
+export interface LongevityResult {
+  yearsRemaining: number;
+  /** Simple fixed-return projection (no variance) — what you'd land on if returns were exactly the assumed average every year. */
+  deterministicEndingBalance: number;
+  /** Fraction (0–1) of simulated return paths that never ran out of money before the estimated date. */
+  successProbability: number;
+  /** Median ending balance across all simulated paths (depleted paths count as 0). */
+  medianEndingBalance: number;
+}
+
+const DEFAULT_TRIALS = 1000;
+// Fixed seed, not time-based — the result should only change when an input does.
+const DEFAULT_SEED = 1_234_567;
+
+/**
+ * Projects portfolio longevity out to an estimated date: a deterministic estimate at
+ * the assumed fixed return, plus a Monte Carlo pass (same mean return, with a
+ * volatility spread) estimating the odds of not running out of money by then.
+ */
+export function computeLongevityProjection(
+  currentPortfolio: number,
+  annualBurnRate: number,
+  assumedAnnualReturn: number,
+  returnVolatility: number,
+  targetDate: string,
+  asOfDate: string = todayISO(),
+  trials: number = DEFAULT_TRIALS,
+  randomFn: () => number = mulberry32(DEFAULT_SEED),
+): LongevityResult {
+  const yearsRemaining = Math.max(0, yearsBetween(asOfDate, targetDate));
+  const wholeYears = Math.floor(yearsRemaining);
+  const fractionalYear = yearsRemaining - wholeYears;
+
+  if (yearsRemaining === 0 || currentPortfolio <= 0) {
+    return {
+      yearsRemaining,
+      deterministicEndingBalance: currentPortfolio,
+      successProbability: currentPortfolio > 0 ? 1 : 0,
+      medianEndingBalance: currentPortfolio,
+    };
+  }
+
+  const { endingBalance: deterministicEndingBalance } = runPath(
+    currentPortfolio,
+    annualBurnRate,
+    wholeYears,
+    fractionalYear,
+    () => assumedAnnualReturn,
+  );
+
+  let successes = 0;
+  const endingBalances: number[] = [];
+  for (let trial = 0; trial < trials; trial++) {
+    const { endingBalance, depleted } = runPath(currentPortfolio, annualBurnRate, wholeYears, fractionalYear, () =>
+      randomNormal(randomFn, assumedAnnualReturn, returnVolatility),
+    );
+    if (!depleted) successes++;
+    endingBalances.push(endingBalance);
+  }
+
+  return {
+    yearsRemaining,
+    deterministicEndingBalance,
+    successProbability: successes / trials,
+    medianEndingBalance: median(endingBalances),
+  };
+}

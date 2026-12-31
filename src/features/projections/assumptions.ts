@@ -8,6 +8,8 @@ export interface ProjectionAssumptions {
   preserveCapitalRate: number;
   spendDownRate: number;
   burnRateTrailingMonths: number;
+  /** Annual standard deviation of returns — drives the longevity Monte Carlo spread, not the deterministic estimates above. */
+  returnVolatility: number;
 }
 
 export const DEFAULT_ASSUMPTIONS: ProjectionAssumptions = {
@@ -15,6 +17,7 @@ export const DEFAULT_ASSUMPTIONS: ProjectionAssumptions = {
   preserveCapitalRate: 0.03,
   spendDownRate: 0.05,
   burnRateTrailingMonths: 12,
+  returnVolatility: 0.15,
 };
 
 /** Merges in defaults for any field not yet saved, so adding a new assumption later never breaks existing users. */

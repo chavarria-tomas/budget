@@ -5,6 +5,13 @@ history for full implementation detail.
 
 ## 2026-12-31
 
+- **Added:** A "Longevity" section on Projections — enter an estimated end date to see
+  a fixed-return projected balance plus the odds (via a 1,000-path Monte Carlo spread
+  around the assumed return) of not running out of money first.
+- **Added:** A "Test annual spend" override on Projections to see how Coast-FIRE and
+  saved what-if scenarios would change at a different spending level, with a one-click
+  reset back to the calculated figure.
+- **Added:** Hover tooltips explaining each field in the Projections Assumptions panel.
 - **Changed:** Delete confirmations (transactions, envelopes, recurring rules,
   projection scenarios) now use an app-styled dialog instead of the browser's native
   confirm popup.

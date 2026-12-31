@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { computeLongevityProjection } from './longevity';
+
+describe('computeLongevityProjection', () => {
+  it('is stable across repeated calls with the same inputs (seeded, not wall-clock random)', () => {
+    const a = computeLongevityProjection(1_000_000, 40_000, 0.07, 0.15, '2056-01-01', '2026-01-01');
+    const b = computeLongevityProjection(1_000_000, 40_000, 0.07, 0.15, '2056-01-01', '2026-01-01');
+    expect(a).toEqual(b);
+  });
+
+  it('reports a high success probability for a comfortably sustainable withdrawal', () => {
+    // $2M, withdrawing $40k/yr (2%) at an assumed 7% return over 20 years — should essentially never fail.
+    const result = computeLongevityProjection(2_000_000, 40_000, 0.07, 0.12, '2046-01-01', '2026-01-01');
+    expect(result.successProbability).toBeGreaterThan(0.95);
+    expect(result.deterministicEndingBalance).toBeGreaterThan(2_000_000);
+  });
+
+  it('reports a low success probability for an unsustainable withdrawal', () => {
+    // $200k, withdrawing $100k/yr against 7% growth — runs out well before 20 years almost every time.
+    const result = computeLongevityProjection(200_000, 100_000, 0.07, 0.15, '2046-01-01', '2026-01-01');
+    expect(result.successProbability).toBeLessThan(0.1);
+    expect(result.deterministicEndingBalance).toBe(0);
+  });
+
+  it('returns the current portfolio untouched when the target date has already passed', () => {
+    const result = computeLongevityProjection(500_000, 40_000, 0.07, 0.15, '2020-01-01', '2026-01-01');
+    expect(result.yearsRemaining).toBe(0);
+    expect(result.deterministicEndingBalance).toBe(500_000);
+    expect(result.successProbability).toBe(1);
+  });
+
+  it('treats a zero or negative starting portfolio as an immediate failure', () => {
+    const result = computeLongevityProjection(0, 40_000, 0.07, 0.15, '2046-01-01', '2026-01-01');
+    expect(result.successProbability).toBe(0);
+    expect(result.deterministicEndingBalance).toBe(0);
+  });
+});

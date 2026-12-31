@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { db } from '../../core/db';
 import { setProjectionAssumptions, type ProjectionAssumptions } from './assumptions';
+import InfoTooltip from '../../ui/InfoTooltip';
 
 interface AssumptionsPanelProps {
   assumptions: ProjectionAssumptions;
@@ -17,6 +18,7 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
   const [preserveCapitalRate, setPreserveCapitalRate] = useState(asPercentString(assumptions.preserveCapitalRate));
   const [spendDownRate, setSpendDownRate] = useState(asPercentString(assumptions.spendDownRate));
   const [burnRateTrailingMonths, setBurnRateTrailingMonths] = useState(String(assumptions.burnRateTrailingMonths));
+  const [returnVolatility, setReturnVolatility] = useState(asPercentString(assumptions.returnVolatility));
   const [message, setMessage] = useState<string | null>(null);
 
   async function handleSave() {
@@ -25,6 +27,7 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
       preserveCapitalRate: (Number(preserveCapitalRate) || 0) / 100,
       spendDownRate: (Number(spendDownRate) || 0) / 100,
       burnRateTrailingMonths: Math.max(1, Number(burnRateTrailingMonths) || 1),
+      returnVolatility: Math.max(0, Number(returnVolatility) || 0) / 100,
     });
     setMessage('Assumptions saved.');
   }
@@ -33,7 +36,10 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
     <details className="assumptions-panel">
       <summary>Assumptions</summary>
       <div className="field-row">
-        <label htmlFor="assume-return">Assumed annual return (%)</label>
+        <label htmlFor="assume-return">
+          Assumed annual return (%)
+          <InfoTooltip text="The long-run average market return used to grow your current portfolio forward with no further contributions — e.g. in the Coast-FIRE estimates below. A planning assumption, not a guarantee." />
+        </label>
         <input
           id="assume-return"
           type="number"
@@ -43,7 +49,10 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
         />
       </div>
       <div className="field-row">
-        <label htmlFor="assume-preserve">Preserve-capital rate (%)</label>
+        <label htmlFor="assume-preserve">
+          Preserve-capital rate (%)
+          <InfoTooltip text="Annual withdrawal rate for the conservative 'preserve capital' strategy — meant to live off investment growth without spending down the principal." />
+        </label>
         <input
           id="assume-preserve"
           type="number"
@@ -53,7 +62,10 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
         />
       </div>
       <div className="field-row">
-        <label htmlFor="assume-spenddown">Spend-down rate (%)</label>
+        <label htmlFor="assume-spenddown">
+          Spend-down rate (%)
+          <InfoTooltip text="Annual withdrawal rate for the 'spend down' strategy — assumes gradually spending the principal over retirement rather than preserving it indefinitely." />
+        </label>
         <input
           id="assume-spenddown"
           type="number"
@@ -63,7 +75,10 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
         />
       </div>
       <div className="field-row">
-        <label htmlFor="assume-window">Burn-rate window (months)</label>
+        <label htmlFor="assume-window">
+          Burn-rate window (months)
+          <InfoTooltip text="How many trailing months of spending history to average when estimating your annual spending (burn rate) for these projections." />
+        </label>
         <input
           id="assume-window"
           type="number"
@@ -71,6 +86,20 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
           min="1"
           value={burnRateTrailingMonths}
           onChange={(e) => setBurnRateTrailingMonths(e.target.value)}
+        />
+      </div>
+      <div className="field-row">
+        <label htmlFor="assume-volatility">
+          Return volatility (%)
+          <InfoTooltip text="Annual standard deviation of returns — how much a single year can swing above or below the assumed average. Drives the spread of outcomes in the Longevity section's likelihood estimate; doesn't affect Coast-FIRE, which assumes a fixed steady return." />
+        </label>
+        <input
+          id="assume-volatility"
+          type="number"
+          step="0.1"
+          min="0"
+          value={returnVolatility}
+          onChange={(e) => setReturnVolatility(e.target.value)}
         />
       </div>
       <div className="field-row">
