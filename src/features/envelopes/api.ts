@@ -1,15 +1,24 @@
 import type { BudgetDB } from '../../core/db/schema';
 import { appendEvent } from '../../core/events/append';
+import { resolveRate } from '../../core/fx/fxCache';
 import type { Envelope } from './types';
 
 export interface EnvelopeInput {
   categoryId: string;
   period: string;
-  budgeted: number;
+  budgetedOriginal: number;
+  currency: string;
   savingsTarget?: Envelope['savingsTarget'];
 }
 
-/** Creates the category's envelope for a period, or updates it if one already exists. */
+/**
+ * Creates the category's envelope for a period, or updates it if one already exists.
+ * The FX rate is resolved as of the period's first day (not "now"), so it stays locked
+ * for the whole month no matter when within the month the envelope is edited — same
+ * "never blocks saving" contract as a transaction: a lookup failure falls back to
+ * treating budgetedOriginal as already-USD (flagged `pending`) rather than blocking,
+ * since propagating a null here would break every rollover/sum that reads `budgeted`.
+ */
 export async function upsertEnvelope(db: BudgetDB, input: EnvelopeInput): Promise<void> {
   const existing = await db.envelopes
     .where('categoryId')
@@ -18,14 +27,34 @@ export async function upsertEnvelope(db: BudgetDB, input: EnvelopeInput): Promis
     .first();
 
   const id = existing?.id ?? crypto.randomUUID();
+  const { status, rate } = await resolveRate(db, `${input.period}-01`, input.currency);
+  const budgeted = status === 'resolved' && rate !== null ? input.budgetedOriginal * rate : input.budgetedOriginal;
+
   const payload: Envelope = {
     id,
     categoryId: input.categoryId,
     period: input.period,
-    budgeted: input.budgeted,
+    budgeted,
+    currency: input.currency,
+    budgetedOriginal: input.budgetedOriginal,
+    fxStatus: status,
     savingsTarget: input.savingsTarget,
   };
   await appendEvent(db, 'envelope', id, existing ? 'update' : 'create', payload);
+}
+
+/** Retries FX resolution for an envelope budget stuck pending. Returns whether it resolved. */
+export async function retryEnvelopeFx(db: BudgetDB, id: string): Promise<boolean> {
+  const envelope = await db.envelopes.get(id);
+  if (!envelope || envelope.fxStatus !== 'pending') return false;
+  await upsertEnvelope(db, {
+    categoryId: envelope.categoryId,
+    period: envelope.period,
+    budgetedOriginal: envelope.budgetedOriginal ?? envelope.budgeted,
+    currency: envelope.currency ?? 'USD',
+    savingsTarget: envelope.savingsTarget,
+  });
+  return (await db.envelopes.get(id))?.fxStatus === 'resolved';
 }
 
 export async function deleteEnvelope(db: BudgetDB, id: string): Promise<void> {
@@ -49,7 +78,11 @@ export async function copyEnvelopesToPeriod(
     await upsertEnvelope(db, {
       categoryId: envelope.categoryId,
       period: toPeriod,
-      budgeted: envelope.budgeted,
+      // Re-resolves fresh for the target period's own month-start rate, rather than
+      // carrying over the source period's locked USD figure — a copied 500 SGD budget
+      // should lock to the new month's rate, not reuse last month's.
+      budgetedOriginal: envelope.budgetedOriginal ?? envelope.budgeted,
+      currency: envelope.currency ?? 'USD',
       savingsTarget: envelope.savingsTarget,
     });
     copied++;

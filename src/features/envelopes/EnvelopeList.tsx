@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import type { EnvelopeComputed } from './rollover';
 import type { Envelope } from './types';
 import type { Category } from '../categories/types';
-import { deleteEnvelope } from './api';
+import { deleteEnvelope, retryEnvelopeFx } from './api';
 import { db } from '../../core/db';
 import Sparkline from '../../ui/Sparkline';
 
@@ -57,6 +57,20 @@ export default function EnvelopeList({
           </span>
           <span className="tabular">
             {money(spent)} / {money(envelope.budgeted)}
+            {envelope.currency && envelope.currency !== 'USD' && (
+              <div className="sub">
+                {(envelope.budgetedOriginal ?? envelope.budgeted).toFixed(2)} {envelope.currency}
+                {envelope.fxStatus === 'pending' && (
+                  <>
+                    {' '}
+                    <span className="badge badge-warn">fx pending</span>{' '}
+                    <button type="button" onClick={() => retryEnvelopeFx(db, envelope.id)}>
+                      Retry fx
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </span>
         </div>
         <div className="bar-track">

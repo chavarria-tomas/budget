@@ -6,7 +6,15 @@ export interface Envelope {
   id: string;
   categoryId: string;
   period: string; // 'YYYY-MM'
-  budgeted: number; // USD
+  budgeted: number; // USD-converted — this is what rollover math/comparisons use, always
+  // Original-currency/USD split, same shape as Transaction. Optional so old envelope
+  // records (pre-dating this field) still read fine — treat a missing currency as USD
+  // with budgetedOriginal === budgeted. The rate is resolved as of the period's first
+  // day (not "now"), so it stays locked for the whole month regardless of when within
+  // the month the envelope is actually edited.
+  currency?: string;
+  budgetedOriginal?: number;
+  fxStatus?: 'resolved' | 'pending' | 'original-only';
   // `recurs: 'yearly'` makes this a recurring annual goal (e.g. "Christmas gifts,
   // $1200/yr") rather than a one-time sinking fund — `amount` is the yearly total,
   // and the rollover chain resets to 0 at each year boundary instead of carrying

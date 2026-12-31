@@ -21,6 +21,10 @@ history for full implementation detail.
 - **Changed:** Envelope budget and savings-target amount fields now explicitly label
   themselves "USD" — these have no per-entry currency (unlike transactions), so it
   wasn't previously clear what currency to enter.
+- **Added:** Envelope budgets can now be entered in any currency, with the exchange
+  rate locked to the first day of that envelope's month — stays stable for the whole
+  period regardless of when within the month it's edited, same "never blocks saving"
+  pending/retry behavior as transactions.
 
 ## 2026-12-30
 

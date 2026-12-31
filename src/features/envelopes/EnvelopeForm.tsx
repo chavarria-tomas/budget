@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import CategoryPicker from '../categories/CategoryPicker';
 import { getOrCreateCategory, renameCategory, findCategoryByName, updateCategory } from '../categories/api';
@@ -13,6 +14,7 @@ interface EnvelopeFormProps {
   categories: Category[];
   allEnvelopes: Envelope[];
   yearlyGoalAmount?: number;
+  defaultCurrency: string;
   onDone: () => void;
 }
 
@@ -23,10 +25,18 @@ export default function EnvelopeForm({
   categories,
   allEnvelopes,
   yearlyGoalAmount,
+  defaultCurrency,
   onDone,
 }: EnvelopeFormProps) {
   const [categoryName, setCategoryName] = useState(editingCategoryName ?? '');
-  const [budgeted, setBudgeted] = useState(editing ? String(editing.budgeted) : '');
+  const [budgeted, setBudgeted] = useState(
+    editing ? String(editing.budgetedOriginal ?? editing.budgeted) : '',
+  );
+  const [currency, setCurrency] = useState(editing?.currency ?? defaultCurrency);
+  // A free-text currency box in the main flow is too easy to fat-finger — same
+  // collapsed-by-default pattern as TransactionForm, defaulting to the user's
+  // configured default currency.
+  const [showCurrency, setShowCurrency] = useState(editing ? editing.currency !== defaultCurrency : false);
   const [hasTarget, setHasTarget] = useState(Boolean(editing?.savingsTarget));
   const [isYearly, setIsYearly] = useState(editing?.savingsTarget?.recurs === 'yearly');
   const [targetAmount, setTargetAmount] = useState(
@@ -40,10 +50,18 @@ export default function EnvelopeForm({
 
   const monthlyContribution = Number(targetAmount) > 0 ? Number(targetAmount) / 12 : 0;
 
+  // Best-effort live preview of what this envelope will convert to, using whatever
+  // rate is already cached for this period's locked date — a plain Dexie read, so it
+  // stays fast/synchronous-feeling. Falls back to 1:1 if nothing's cached yet (the
+  // actual save always resolves properly regardless); this is informational only.
+  const fxCacheKey = `${period}-01:${currency}`;
+  const cachedRate = useLiveQuery(() => db.fxRates.get(fxCacheKey), [fxCacheKey]);
+  const previewRate = currency === 'USD' ? 1 : (cachedRate?.rate ?? 1);
+
   // Reactive, not just "on submit" — the user sees the overage as soon as it would
   // apply, not only after clicking Add. Non-blocking: a monthly overage might be
   // entirely intentional, so this is informational only, never a validation error.
-  const budgetedForWarning = hasTarget && isYearly ? monthlyContribution : Number(budgeted) || 0;
+  const budgetedForWarning = (hasTarget && isYearly ? monthlyContribution : Number(budgeted) || 0) * previewRate;
   const year = period.slice(0, 4);
   const committedElsewhereThisYear = allEnvelopes
     .filter((e) => e.period.startsWith(year) && e.id !== editing?.id)
@@ -77,8 +95,8 @@ export default function EnvelopeForm({
       setError('Enter the yearly target amount.');
       return;
     }
-    const budgetedAmount = hasTarget && isYearly ? monthlyContribution : Number(budgeted);
-    if (!Number.isFinite(budgetedAmount) || budgetedAmount < 0) {
+    const budgetedOriginal = hasTarget && isYearly ? monthlyContribution : Number(budgeted);
+    if (!Number.isFinite(budgetedOriginal) || budgetedOriginal < 0) {
       setError('Enter a non-negative budget amount.');
       return;
     }
@@ -111,7 +129,13 @@ export default function EnvelopeForm({
         }
       : undefined;
 
-    await upsertEnvelope(db, { categoryId, period, budgeted: budgetedAmount, savingsTarget });
+    await upsertEnvelope(db, {
+      categoryId,
+      period,
+      budgetedOriginal,
+      currency: currency.trim().toUpperCase() || defaultCurrency,
+      savingsTarget,
+    });
     onDone();
   }
 
@@ -149,8 +173,38 @@ export default function EnvelopeForm({
             placeholder="400.00"
             required
           />
-          <span className="hint">USD</span>
+          {showCurrency ? (
+            <>
+              <input
+                type="text"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                maxLength={3}
+                className="currency-input"
+                aria-label="Budget currency"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCurrency(false);
+                  setCurrency(defaultCurrency);
+                }}
+                aria-label={`Back to ${defaultCurrency}`}
+              >
+                ✕
+              </button>
+            </>
+          ) : (
+            <button type="button" className="secondary-link" onClick={() => setShowCurrency(true)}>
+              {defaultCurrency} — different currency?
+            </button>
+          )}
         </div>
+      )}
+      {!(hasTarget && isYearly) && currency !== 'USD' && (
+        <p className="hint">
+          Locks to the exchange rate on {period}-01 — ≈ ${(budgetedForWarning || 0).toFixed(2)}
+        </p>
       )}
 
       <div className="field-row checkbox-row">

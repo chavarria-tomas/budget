@@ -192,6 +192,7 @@ export default function EnvelopesPage() {
           categories={categories ?? []}
           allEnvelopes={allEnvelopes ?? []}
           yearlyGoalAmount={yearlyGoal?.targetAmountUsd ?? undefined}
+          defaultCurrency={defaultCurrency ?? 'USD'}
           onDone={handleDone}
         />
       ) : (
