@@ -1,7 +1,15 @@
 /** 'YYYY-MM' period helpers shared by envelopes, recurring, and reports. */
 
+// The user's wall-clock date, not UTC — new Date().toISOString() converts to UTC first,
+// which silently rolls "today" to tomorrow (or back to yesterday) for roughly half the
+// day depending on the user's offset. Near a month/year boundary that's not just an
+// off-by-one date: it reassigns which period/year an envelope or transaction belongs to.
 export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 /** Full-date (not 'YYYY-MM' period) arithmetic — shared by projections and reports. */
@@ -18,7 +26,7 @@ export function daysBetween(a: string, b: string): number {
 }
 
 export function currentPeriod(): string {
-  return new Date().toISOString().slice(0, 7);
+  return todayISO().slice(0, 7);
 }
 
 export function shiftPeriod(period: string, deltaMonths: number): string {

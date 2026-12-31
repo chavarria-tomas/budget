@@ -5,6 +5,12 @@ history for full implementation detail.
 
 ## 2026-12-31
 
+- **Fixed:** "Today"/"this period" were computed from UTC instead of your local wall
+  clock — late evening on the last day of a month (or year) could silently assign new
+  envelopes, transactions, and the yearly goal's "committed" total to the *next*
+  month/year instead of the one you were actually in.
+- **Added:** An "Assigned this month" total at the top of the Envelopes page, next to
+  the period switcher.
 - **Added:** A "Longevity" section on Projections — enter an estimated end date to see
   a fixed-return projected balance plus the odds (via a 1,000-path Monte Carlo spread
   around the assumed return) of not running out of money first.

@@ -74,6 +74,7 @@ export default function EnvelopesPage() {
       categoryNameById.get(b.envelope.categoryId) ?? '',
     ),
   );
+  const assignedThisPeriod = computedThisPeriod.reduce((sum, c) => sum + c.envelope.budgeted, 0);
 
   const previousPeriod = shiftPeriod(period, -1);
   const hasPreviousPeriodEnvelopes = (allEnvelopes ?? []).some((e) => e.period === previousPeriod);
@@ -170,6 +171,10 @@ export default function EnvelopesPage() {
           Next →
         </button>
       </div>
+
+      <p className="hint">
+        Assigned this month: <span className="tabular">{money(assignedThisPeriod)}</span>
+      </p>
 
       {hasPreviousPeriodEnvelopes && (
         <button type="button" onClick={handleCopyPrevious}>
