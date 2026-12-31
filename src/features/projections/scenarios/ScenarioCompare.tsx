@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { Scenario } from './types';
 import { deleteScenario } from './api';
 import { db } from '../../../core/db';
 import { computeScenarioProjection } from '../retirement';
+import ConfirmDialog from '../../../ui/ConfirmDialog';
 
 interface ScenarioCompareProps {
   scenarios: Scenario[];
@@ -23,6 +25,8 @@ export default function ScenarioCompare({
   assumedAnnualReturn,
   onEdit,
 }: ScenarioCompareProps) {
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
+
   if (scenarios.length === 0) {
     return <p>No saved scenarios yet — add one below to compare what-ifs side by side.</p>;
   }
@@ -32,6 +36,16 @@ export default function ScenarioCompare({
   );
 
   return (
+    <>
+    <ConfirmDialog
+      open={pendingDelete !== undefined}
+      message={`Delete the "${pendingDelete?.label}" scenario? This can't be undone.`}
+      onConfirm={() => {
+        if (pendingDelete) deleteScenario(db, pendingDelete.id);
+        setPendingDelete(undefined);
+      }}
+      onCancel={() => setPendingDelete(undefined)}
+    />
     <table className="scenario-table">
       <thead>
         <tr>
@@ -62,9 +76,7 @@ export default function ScenarioCompare({
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm(`Delete the "${p.scenario.name}" scenario? This can't be undone.`)) {
-                    deleteScenario(db, p.scenario.id);
-                  }
+                  setPendingDelete({ id: p.scenario.id, label: p.scenario.name });
                 }}
               >
                 Delete
@@ -74,5 +86,6 @@ export default function ScenarioCompare({
         ))}
       </tbody>
     </table>
+    </>
   );
 }

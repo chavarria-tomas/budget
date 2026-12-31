@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { Transaction } from './types';
 import { deleteTransaction, confirmTransaction, retryFxForTransaction, markFxOriginalOnly } from './api';
 import { db } from '../../core/db';
 import { colorForCategory } from '../categories/categoryColor';
+import ConfirmDialog from '../../ui/ConfirmDialog';
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -23,12 +25,23 @@ function formatUsdEquivalent(tx: Transaction): string | null {
 }
 
 export default function TransactionList({ transactions, categoryNameById, onEdit }: TransactionListProps) {
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
+
   if (transactions.length === 0) {
     return <p>No transactions match — try adjusting the filters, or add a new one above.</p>;
   }
 
   return (
     <div className="card-list">
+      <ConfirmDialog
+        open={pendingDelete !== undefined}
+        message={`Delete this transaction (${pendingDelete?.label})? This can't be undone.`}
+        onConfirm={() => {
+          if (pendingDelete) deleteTransaction(db, pendingDelete.id);
+          setPendingDelete(undefined);
+        }}
+        onCancel={() => setPendingDelete(undefined)}
+      />
       {transactions.map((tx) => {
         const primaryCategoryId = tx.splits[0]?.categoryId;
         const categoryName =
@@ -106,9 +119,7 @@ export default function TransactionList({ transactions, categoryNameById, onEdit
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (window.confirm(`Delete this transaction (${tx.payee || categoryName})? This can't be undone.`)) {
-                    deleteTransaction(db, tx.id);
-                  }
+                  setPendingDelete({ id: tx.id, label: tx.payee || categoryName });
                 }}
               >
                 Delete

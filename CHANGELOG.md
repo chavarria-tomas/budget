@@ -5,6 +5,9 @@ history for full implementation detail.
 
 ## 2026-12-31
 
+- **Changed:** Delete confirmations (transactions, envelopes, recurring rules,
+  projection scenarios) now use an app-styled dialog instead of the browser's native
+  confirm popup.
 - **Added:** Yearly spending goals — set one overall target per calendar year from a
   new section on the Envelopes page, which also shows how much is committed across the
   year's monthly envelopes so far. Creating or editing a monthly envelope now shows a

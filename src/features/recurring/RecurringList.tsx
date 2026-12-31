@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { RecurringRule } from './types';
 import type { Transaction } from '../transactions/types';
 import { deleteRecurringRule } from './api';
 import { db } from '../../core/db';
+import ConfirmDialog from '../../ui/ConfirmDialog';
 
 interface RecurringListProps {
   rules: RecurringRule[];
@@ -26,11 +28,23 @@ function lastPostedFor(transactions: Transaction[], ruleId: string): Transaction
 }
 
 export default function RecurringList({ rules, categoryNameById, transactions, onEdit }: RecurringListProps) {
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
+
   if (rules.length === 0) {
     return <p>No recurring rules yet — add one below.</p>;
   }
 
   return (
+    <>
+    <ConfirmDialog
+      open={pendingDelete !== undefined}
+      message={`Delete the recurring rule for ${pendingDelete?.label}? This can't be undone.`}
+      onConfirm={() => {
+        if (pendingDelete) deleteRecurringRule(db, pendingDelete.id);
+        setPendingDelete(undefined);
+      }}
+      onCancel={() => setPendingDelete(undefined)}
+    />
     <table className="recurring-table">
       <thead>
         <tr>
@@ -74,9 +88,7 @@ export default function RecurringList({ rules, categoryNameById, transactions, o
                   type="button"
                   onClick={() => {
                     const name = rule.payee || categoryNameById.get(rule.categoryId) || 'this rule';
-                    if (window.confirm(`Delete the recurring rule for ${name}? This can't be undone.`)) {
-                      deleteRecurringRule(db, rule.id);
-                    }
+                    setPendingDelete({ id: rule.id, label: name });
                   }}
                 >
                   Delete
@@ -87,5 +99,6 @@ export default function RecurringList({ rules, categoryNameById, transactions, o
         })}
       </tbody>
     </table>
+    </>
   );
 }

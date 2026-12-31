@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { EnvelopeComputed } from './rollover';
 import type { Envelope } from './types';
@@ -5,6 +6,7 @@ import type { Category } from '../categories/types';
 import { deleteEnvelope, retryEnvelopeFx } from './api';
 import { db } from '../../core/db';
 import Sparkline from '../../ui/Sparkline';
+import ConfirmDialog from '../../ui/ConfirmDialog';
 
 interface EnvelopeListProps {
   computed: EnvelopeComputed[];
@@ -27,6 +29,8 @@ export default function EnvelopeList({
   onEdit,
   readOnly = false,
 }: EnvelopeListProps) {
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
+
   if (computed.length === 0) {
     return <p>No envelopes for this period yet — add one below.</p>;
   }
@@ -92,9 +96,7 @@ export default function EnvelopeList({
                 type="button"
                 onClick={() => {
                   const name = categoryNameById.get(envelope.categoryId) ?? 'this envelope';
-                  if (window.confirm(`Delete the ${name} envelope for this period? This can't be undone.`)) {
-                    deleteEnvelope(db, envelope.id);
-                  }
+                  setPendingDelete({ id: envelope.id, label: name });
                 }}
               >
                 Delete
@@ -140,6 +142,15 @@ export default function EnvelopeList({
 
   return (
     <div>
+      <ConfirmDialog
+        open={pendingDelete !== undefined}
+        message={`Delete the ${pendingDelete?.label} envelope for this period? This can't be undone.`}
+        onConfirm={() => {
+          if (pendingDelete) deleteEnvelope(db, pendingDelete.id);
+          setPendingDelete(undefined);
+        }}
+        onCancel={() => setPendingDelete(undefined)}
+      />
       {units.map((unit) => (
         <div key={unit.id}>
           {unit.own ? (
