@@ -5,6 +5,9 @@ history for full implementation detail.
 
 ## 2026-12-31
 
+- **Added:** Creating a new envelope can now also set up a recurring transaction for
+  it in the same step — the amount defaults to the envelope's own budget (negated),
+  so it just needs a payee, cadence, and next-due date confirmed.
 - **Added:** Envelopes (and groups) can now be reordered with ▲/▼ buttons instead of
   always sorting alphabetically — top-level items and groups move relative to each
   other, and a group's children move within that group independently. The order

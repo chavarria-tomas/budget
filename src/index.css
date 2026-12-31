@@ -108,6 +108,14 @@ select {
   color: var(--ink-faint);
 }
 
+.field-row-group {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.75rem 0.75rem 0;
+  margin-bottom: 0.75rem;
+  background: var(--surface-raised);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

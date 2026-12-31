@@ -6,6 +6,9 @@ import { getOrCreateCategory, renameCategory, findCategoryByName, updateCategory
 import type { Category } from '../categories/types';
 import { upsertEnvelope } from './api';
 import type { Envelope } from './types';
+import { upsertRecurringRule } from '../recurring/api';
+import { FREQUENCY_UNITS } from '../recurring/constants';
+import type { RecurringRule } from '../recurring/types';
 
 interface EnvelopeFormProps {
   period: string;
@@ -46,6 +49,15 @@ export default function EnvelopeForm({
   const [parentCategoryId, setParentCategoryId] = useState(
     editing ? (categories.find((c) => c.id === editing.categoryId)?.parentCategoryId ?? '') : '',
   );
+  // Only offered when creating a new envelope — an existing envelope's category may
+  // already have any number of recurring rules tied to it, so there's no single rule
+  // to "sync" here, and re-offering this on every edit would just invite duplicates.
+  const [addRecurring, setAddRecurring] = useState(false);
+  const [recurringPayee, setRecurringPayee] = useState('');
+  const [recurringAmount, setRecurringAmount] = useState('');
+  const [recurringInterval, setRecurringInterval] = useState('1');
+  const [recurringUnit, setRecurringUnit] = useState<RecurringRule['frequency']['unit']>('month');
+  const [recurringNextDue, setRecurringNextDue] = useState(`${period}-01`);
   const [error, setError] = useState<string | null>(null);
 
   const monthlyContribution = Number(targetAmount) > 0 ? Number(targetAmount) / 12 : 0;
@@ -107,6 +119,25 @@ export default function EnvelopeForm({
       return;
     }
 
+    // Validated before any writes, so a bad recurring field never leaves the envelope
+    // half-saved with no matching rule.
+    const recurringAmountNum = Number(recurringAmount);
+    const recurringIntervalNum = Number(recurringInterval);
+    if (!editing && addRecurring) {
+      if (!Number.isFinite(recurringAmountNum) || recurringAmountNum === 0) {
+        setError('Enter a non-zero amount for the recurring transaction.');
+        return;
+      }
+      if (!Number.isInteger(recurringIntervalNum) || recurringIntervalNum <= 0) {
+        setError('Enter a positive whole-number interval for the recurring transaction.');
+        return;
+      }
+      if (!recurringNextDue) {
+        setError('Enter a next-due date for the recurring transaction.');
+        return;
+      }
+    }
+
     // Editing an existing envelope must rename its category in place rather than
     // resolving the (possibly changed) name via getOrCreateCategory — that path looks
     // up by name, finds no match for a genuinely new name, and creates a *new*
@@ -142,6 +173,19 @@ export default function EnvelopeForm({
       currency: currency.trim().toUpperCase() || defaultCurrency,
       savingsTarget,
     });
+
+    if (!editing && addRecurring) {
+      await upsertRecurringRule(db, undefined, {
+        payee: recurringPayee || undefined,
+        categoryId,
+        amountOriginal: recurringAmountNum,
+        currency: currency.trim().toUpperCase() || defaultCurrency,
+        frequency: { unit: recurringUnit, interval: recurringIntervalNum },
+        nextDueDate: recurringNextDue,
+        active: true,
+      });
+    }
+
     onDone();
   }
 
@@ -272,6 +316,86 @@ export default function EnvelopeForm({
           your ${yearlyGoalAmount!.toFixed(2)} yearly goal.
         </p>
       )}
+
+      {!editing &&
+        (addRecurring ? (
+          <div className="field-row-group">
+            <div className="field-row">
+              <strong>Recurring transaction</strong>
+              <button type="button" onClick={() => setAddRecurring(false)} aria-label="Remove recurring transaction">
+                ✕
+              </button>
+            </div>
+            <div className="field-row">
+              <label htmlFor="env-rec-payee">Payee</label>
+              <input
+                id="env-rec-payee"
+                type="text"
+                value={recurringPayee}
+                onChange={(e) => setRecurringPayee(e.target.value)}
+              />
+            </div>
+            <div className="field-row">
+              <label htmlFor="env-rec-amount">
+                Amount <span className="hint">(negative for money out)</span>
+              </label>
+              <input
+                id="env-rec-amount"
+                type="number"
+                step="0.01"
+                value={recurringAmount}
+                onChange={(e) => setRecurringAmount(e.target.value)}
+                placeholder="-50.00"
+              />
+            </div>
+            <div className="field-row">
+              <label htmlFor="env-rec-interval">Every</label>
+              <input
+                id="env-rec-interval"
+                type="number"
+                min="1"
+                step="1"
+                value={recurringInterval}
+                onChange={(e) => setRecurringInterval(e.target.value)}
+                className="interval-input"
+              />
+              <select
+                value={recurringUnit}
+                onChange={(e) => setRecurringUnit(e.target.value as RecurringRule['frequency']['unit'])}
+              >
+                {FREQUENCY_UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                    {Number(recurringInterval) !== 1 ? 's' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field-row">
+              <label htmlFor="env-rec-next-due">Next due</label>
+              <input
+                id="env-rec-next-due"
+                type="date"
+                value={recurringNextDue}
+                onChange={(e) => setRecurringNextDue(e.target.value)}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="field-row">
+            <button
+              type="button"
+              className="secondary-link"
+              onClick={() => {
+                setAddRecurring(true);
+                const base = hasTarget && isYearly ? monthlyContribution : Number(budgeted) || 0;
+                if (!recurringAmount && base > 0) setRecurringAmount(String(-base));
+              }}
+            >
+              + Set up a recurring transaction for this envelope too
+            </button>
+          </div>
+        ))}
 
       {error && <p className="form-error">{error}</p>}
 

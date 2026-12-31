@@ -6,8 +6,7 @@ import { getOrCreateCategory } from '../categories/api';
 import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
 import { upsertRecurringRule } from './api';
 import type { RecurringRule } from './types';
-
-const FREQUENCY_UNITS: RecurringRule['frequency']['unit'][] = ['day', 'week', 'month', 'year'];
+import { FREQUENCY_UNITS } from './constants';
 
 const TRANSFER_TARGETS = [
   { id: STOCKS_ACCOUNT_ID, label: 'Stocks' },
