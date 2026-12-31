@@ -149,6 +149,7 @@ export default function EnvelopeForm({
             placeholder="400.00"
             required
           />
+          <span className="hint">USD</span>
         </div>
       )}
 
@@ -186,6 +187,7 @@ export default function EnvelopeForm({
               onChange={(e) => setTargetAmount(e.target.value)}
               placeholder={isYearly ? '1200.00' : '2000.00'}
             />
+            <span className="hint">USD</span>
             {!isYearly && (
               <input
                 type="date"

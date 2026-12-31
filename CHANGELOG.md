@@ -18,6 +18,9 @@ history for full implementation detail.
 - **Added:** Non-USD transactions in the list now show their USD equivalent
   underneath, using the rate as of the transaction's own date (already stored, not a
   live re-conversion).
+- **Changed:** Envelope budget and savings-target amount fields now explicitly label
+  themselves "USD" — these have no per-entry currency (unlike transactions), so it
+  wasn't previously clear what currency to enter.
 
 ## 2026-12-30
 
