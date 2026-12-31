@@ -35,6 +35,18 @@ export default function EnvelopeList({
   editForm,
 }: EnvelopeListProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
+  // Collapsed by default — a parent with children shows just its rolled-up total until
+  // expanded. Keyed by category id, not envelope id, so it survives switching periods.
+  const [expandedGroupIds, setExpandedGroupIds] = useState<Set<string>>(new Set());
+
+  function toggleGroup(categoryId: string) {
+    setExpandedGroupIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(categoryId)) next.delete(categoryId);
+      else next.add(categoryId);
+      return next;
+    });
+  }
 
   if (computed.length === 0) {
     return <p>No envelopes for this period yet — add one below.</p>;
@@ -55,6 +67,52 @@ export default function EnvelopeList({
     }
 
     const target = envelope.savingsTarget;
+    // No budgeted amount and not a savings goal — this envelope exists purely to track
+    // spending in the category (e.g. a parent used for direct, uncategorized-under-it
+    // spend), not to measure it against a target. A $0 denominator would otherwise read
+    // as "100%+ over budget" the moment anything is spent, which isn't what's meant.
+    const isUnbudgeted = !target && envelope.budgeted === 0;
+    const actions = !readOnly && onEdit && (
+      <span className="actions">
+        <button type="button" onClick={() => onEdit(envelope)}>
+          Edit
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const name = categoryNameById.get(envelope.categoryId) ?? 'this envelope';
+            setPendingDelete({ id: envelope.id, label: name });
+          }}
+        >
+          Delete
+        </button>
+      </span>
+    );
+
+    if (isUnbudgeted) {
+      return (
+        <div className={`envelope-row${readOnly ? '' : ' envelope-card'}`} key={envelope.id}>
+          <div className="top-line">
+            <span className="cat-name">
+              <Link to={`/envelopes/${envelope.categoryId}`}>{categoryNameById.get(envelope.categoryId) ?? '—'}</Link>
+              <span className="badge">no budget set</span>
+              <Sparkline values={spentHistoryByCategoryId.get(envelope.categoryId) ?? []} />
+            </span>
+            <span className="tabular">{money(spent)} spent</span>
+          </div>
+          <div className="sub detail-line">
+            <span>
+              Rollover in: <span className="tabular">{money(rolloverIn)}</span> · Net:{' '}
+              <span className={`tabular ${remaining < 0 ? 'amount-negative' : 'amount-positive'}`}>
+                {money(remaining)}
+              </span>
+            </span>
+            {actions}
+          </div>
+        </div>
+      );
+    }
+
     // `remaining` already reflects the full rollover chain, so for a savings goal
     // (where you're not spending against it monthly) it IS the accumulated balance
     // built toward the target so far — the bar tracks that instead of spend ratio.
@@ -102,22 +160,57 @@ export default function EnvelopeList({
               {money(remaining)}
             </span>
           </span>
-          {!readOnly && onEdit && (
-            <span className="actions">
-              <button type="button" onClick={() => onEdit(envelope)}>
-                Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const name = categoryNameById.get(envelope.categoryId) ?? 'this envelope';
-                  setPendingDelete({ id: envelope.id, label: name });
-                }}
-              >
-                Delete
-              </button>
+          {actions}
+        </div>
+      </div>
+    );
+  }
+
+  interface EnvelopeGroupUnit {
+    id: string;
+    name: string;
+    own?: EnvelopeComputed;
+    children: EnvelopeComputed[];
+  }
+
+  function renderGroupSummary(unit: EnvelopeGroupUnit, expanded: boolean) {
+    const members = unit.own ? [unit.own, ...unit.children] : unit.children;
+    const totalBudgeted = members.reduce((sum, c) => sum + c.envelope.budgeted, 0);
+    const totalSpent = members.reduce((sum, c) => sum + c.spent, 0);
+    const spendRatio = totalBudgeted > 0 ? totalSpent / totalBudgeted : totalSpent > 0 ? 1 : 0;
+    const barRatio = Math.min(1, Math.max(0, spendRatio));
+    const barColor = spendRatio > 1 ? 'var(--negative)' : 'var(--positive)';
+
+    return (
+      <div
+        className={`envelope-row${readOnly ? '' : ' envelope-card'} envelope-group-toggle`}
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
+        onClick={() => toggleGroup(unit.id)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleGroup(unit.id);
+          }
+        }}
+      >
+        <div className="top-line">
+          <span className="cat-name">
+            <span className="disclosure-caret" aria-hidden="true">
+              {expanded ? '▾' : '▸'}
+            </span>{' '}
+            {unit.name}
+            <span className="badge">
+              {members.length} envelope{members.length === 1 ? '' : 's'}
             </span>
-          )}
+          </span>
+          <span className="tabular">
+            {money(totalSpent)} / {money(totalBudgeted)}
+          </span>
+        </div>
+        <div className="bar-track">
+          <div className="bar-fill" style={{ width: `${barRatio * 100}%`, background: barColor }} />
         </div>
       </div>
     );
@@ -166,28 +259,33 @@ export default function EnvelopeList({
         }}
         onCancel={() => setPendingDelete(undefined)}
       />
-      {units.map((unit) => (
-        <div key={unit.id}>
-          {unit.own ? (
-            renderRow(unit.own)
-          ) : (
-            <div className="envelope-group-header hint">{unit.name} (group)</div>
-          )}
-          {unit.children.length > 0 && (
-            <div className="envelope-group">
-              <div className="envelope-group-total hint">
-                {unit.name} total:{' '}
-                {money(unit.children.reduce((sum, c) => sum + c.envelope.budgeted, 0) + (unit.own?.envelope.budgeted ?? 0))}
+      {units.map((unit) => {
+        if (unit.children.length === 0) {
+          return <div key={unit.id}>{unit.own && renderRow(unit.own)}</div>;
+        }
+
+        // Editing a member of a collapsed group forces it open, so the inline edit
+        // form (rendered by renderRow itself) is never hidden behind the toggle.
+        const editingWithinGroup =
+          unit.own?.envelope.id === editingEnvelopeId || unit.children.some((c) => c.envelope.id === editingEnvelopeId);
+        const expanded = expandedGroupIds.has(unit.id) || editingWithinGroup;
+
+        return (
+          <div key={unit.id}>
+            {renderGroupSummary(unit, expanded)}
+            {expanded && (
+              <div className="envelope-group">
+                {unit.own && renderRow(unit.own)}
+                {unit.children.map((c) => (
+                  <div className="envelope-child" key={c.envelope.id}>
+                    {renderRow(c)}
+                  </div>
+                ))}
               </div>
-              {unit.children.map((c) => (
-                <div className="envelope-child" key={c.envelope.id}>
-                  {renderRow(c)}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

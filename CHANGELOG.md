@@ -5,6 +5,14 @@ history for full implementation detail.
 
 ## 2026-12-31
 
+- **Added:** The yearly goal now shows a rough per-month figure alongside the total.
+- **Added:** Envelope budgets can now be left blank to just track spending in a
+  category without a target — useful for a parent category that only exists to group
+  its children, but can also catch direct spend under it. Shown as "no budget set"
+  instead of an alarming "$X / $0.00".
+- **Added:** A parent category with nested envelopes now collapses to a single summary
+  row (rolled-up spent/budgeted total) by default, expandable to see each child
+  envelope's own detail.
 - **Changed:** Editing an envelope now turns that same card into the edit form in
   place, instead of opening a separate box below it.
 - **Fixed:** "Today"/"this period" were computed from UTC instead of your local wall

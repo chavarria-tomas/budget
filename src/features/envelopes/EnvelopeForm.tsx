@@ -170,8 +170,7 @@ export default function EnvelopeForm({
             min="0"
             value={budgeted}
             onChange={(e) => setBudgeted(e.target.value)}
-            placeholder="400.00"
-            required
+            placeholder="400.00 (optional)"
           />
           {showCurrency ? (
             <>
@@ -205,6 +204,9 @@ export default function EnvelopeForm({
         <p className="hint">
           Locks to the exchange rate on {period}-01 — ≈ ${(budgetedForWarning || 0).toFixed(2)}
         </p>
+      )}
+      {!(hasTarget && isYearly) && !budgeted.trim() && (
+        <p className="hint">Leave blank to just track spending here without a monthly budget.</p>
       )}
 
       <div className="field-row checkbox-row">

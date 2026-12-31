@@ -32,6 +32,12 @@ export default function EnvelopesPage() {
 
   const year = period.slice(0, 4);
   const yearlyGoal = useLiveQuery(() => getYearlyGoal(db, year), [year]);
+  // null only while a non-USD goal's fx resolution is still pending — there's no USD
+  // figure yet to divide into a monthly estimate.
+  const yearlyGoalMonthlyUsd =
+    yearlyGoal === undefined
+      ? undefined
+      : (yearlyGoal.targetAmountUsd ?? (yearlyGoal.currency === 'USD' ? yearlyGoal.targetAmountOriginal : null));
   // Monthly envelope budgets are always USD (see Envelope.budgeted) — this is the
   // figure the goal is actually compared against, regardless of what currency the
   // goal itself was entered in.
@@ -147,6 +153,9 @@ export default function EnvelopesPage() {
                   : `${yearlyGoal.targetAmountOriginal.toFixed(2)} ${yearlyGoal.currency}`}
                 {yearlyGoal.currency !== 'USD' && yearlyGoal.targetAmountUsd !== null && (
                   <> (≈ {money(yearlyGoal.targetAmountUsd)})</>
+                )}
+                {yearlyGoalMonthlyUsd !== null && yearlyGoalMonthlyUsd !== undefined && (
+                  <span className="hint"> — roughly {money(yearlyGoalMonthlyUsd / 12)}/month</span>
                 )}
                 {yearlyGoal.fxStatus === 'pending' && (
                   <>
