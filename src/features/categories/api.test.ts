@@ -10,6 +10,7 @@ import {
   categoryUsage,
   describeCategoryUsage,
   deleteCategory,
+  CategoryInUseError,
 } from './api';
 import type { Category } from './types';
 import type { Envelope } from '../envelopes/types';
@@ -211,5 +212,20 @@ describe('deleteCategory', () => {
     const id = await createCategory(db, 'Unused');
     await deleteCategory(db, id);
     expect(await db.categories.get(id)).toBeUndefined();
+  });
+
+  it('refuses to delete a category that is still referenced, even if the caller never checked', async () => {
+    const id = await createCategory(db, 'Rent');
+    await db.envelopes.add(envelope(id));
+    await expect(deleteCategory(db, id)).rejects.toThrow(CategoryInUseError);
+    expect(await db.categories.get(id)).toBeDefined();
+  });
+
+  it('refuses to delete a parent category that still has a child, independent of the UI', async () => {
+    const parentId = await createCategory(db, 'Home');
+    const childId = await createCategory(db, 'Rent');
+    await updateCategory(db, childId, { parentCategoryId: parentId });
+    await expect(deleteCategory(db, parentId)).rejects.toThrow(CategoryInUseError);
+    expect(await db.categories.get(parentId)).toBeDefined();
   });
 });

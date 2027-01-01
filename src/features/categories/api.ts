@@ -115,7 +115,25 @@ export function describeCategoryUsage(usage: CategoryUsage): string {
   return parts.join(', ');
 }
 
-/** Only ever call this once `categoryUsage` confirms nothing references this category. */
+export class CategoryInUseError extends Error {}
+
+/**
+ * Deletes a category outright. Re-checks usage itself against the database at the
+ * moment of deletion, rather than trusting the caller's (e.g. a disabled-button) guard
+ * — that guard is computed from whatever data a live query last delivered to the UI,
+ * which can be a render or two stale. Without this, a delete could slip through while
+ * still referenced, orphaning whatever pointed at it.
+ */
 export async function deleteCategory(db: BudgetDB, categoryId: string): Promise<void> {
+  const [categories, envelopes, transactions, recurringRules] = await Promise.all([
+    db.categories.toArray(),
+    db.envelopes.where('categoryId').equals(categoryId).toArray(),
+    db.transactions.toArray(),
+    db.recurringRules.toArray(),
+  ]);
+  const usage = categoryUsage(categories, envelopes, transactions, recurringRules).get(categoryId);
+  if (usage) {
+    throw new CategoryInUseError(`Can't delete — in use by ${describeCategoryUsage(usage)}.`);
+  }
   await appendEvent(db, 'category', categoryId, 'delete', {});
 }

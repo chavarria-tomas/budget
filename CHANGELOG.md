@@ -5,6 +5,13 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Fixed:** Deleting a category in "Manage categories" fired the delete without
+  waiting for it, and the "is this actually safe to delete" check only ever lived in
+  the UI's disabled-button state — so if that state was even briefly stale, a delete
+  could go through while still referenced, or silently fail and leave the row looking
+  untouched with no explanation. The delete now re-checks the real, current usage
+  itself at the moment it runs and refuses with a visible reason if anything still
+  points at it, rather than ever trusting the caller's snapshot.
 - **Fixed:** Creating a new period's envelope for an already-categorized child
   category (e.g. budgeting "Rent" again next month, grouped under "Home") silently
   detached it from its parent unless you re-picked "Home" in the "Group under" field

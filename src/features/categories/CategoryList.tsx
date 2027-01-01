@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { db } from '../../core/db';
-import { deleteCategory, describeCategoryUsage, moveCategoryInOrder, type CategoryUsage } from './api';
+import { CategoryInUseError, deleteCategory, describeCategoryUsage, moveCategoryInOrder, type CategoryUsage } from './api';
 import type { Category } from './types';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 
@@ -37,6 +37,23 @@ interface CategoryListProps {
  */
 export default function CategoryList({ categories, usageById, onEdit, editingCategoryId, editForm }: CategoryListProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | undefined>(undefined);
+  const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    const { id } = pendingDelete;
+    setPendingDelete(undefined);
+    try {
+      await deleteCategory(db, id);
+      setDeleteError(undefined);
+    } catch (err) {
+      // Surfaced rather than swallowed — without this, a failed delete (e.g. the
+      // category turned out to still be referenced by something the UI's own
+      // usage map hadn't caught up to yet) would close the confirm dialog exactly
+      // like a successful one, leaving the row still there with no explanation.
+      setDeleteError(err instanceof CategoryInUseError ? err.message : 'Could not delete this category.');
+    }
+  }
 
   if (categories.length === 0) {
     return <p className="hint">No categories yet.</p>;
@@ -108,12 +125,10 @@ export default function CategoryList({ categories, usageById, onEdit, editingCat
       <ConfirmDialog
         open={pendingDelete !== undefined}
         message={`Delete the category "${pendingDelete?.name}"? This can't be undone.`}
-        onConfirm={() => {
-          if (pendingDelete) void deleteCategory(db, pendingDelete.id);
-          setPendingDelete(undefined);
-        }}
+        onConfirm={() => void confirmDelete()}
         onCancel={() => setPendingDelete(undefined)}
       />
+      {deleteError && <p className="form-error">{deleteError}</p>}
       {topLevel.map((category, index) => {
         const children = (byParentId.get(category.id) ?? []).slice().sort(compareBySortOrder);
         const childIds = children.map((c) => c.id);
