@@ -2,20 +2,21 @@ import { useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import { todayISO } from '../../core/period';
+import { listEnvelopeSeries } from '../envelopes/api';
 import { transactionsToCsv, downloadCsv } from './exportCsv';
 import { importTransactionsFromCsv, type ImportResult } from './importCsv';
 
 export default function CsvSettings() {
   const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
-  const categories = useLiveQuery(() => db.categories.toArray(), [], []);
+  const envelopeSeries = useLiveQuery(() => listEnvelopeSeries(db), [], []);
   const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [importing, setImporting] = useState(false);
 
   function handleExport() {
-    const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]));
+    const envelopeNameBySeriesId = new Map((envelopeSeries ?? []).map((e) => [e.seriesId, e.name]));
     const accountNameById = new Map((accounts ?? []).map((a) => [a.id, a.name]));
-    const csv = transactionsToCsv(transactions ?? [], categoryNameById, accountNameById);
+    const csv = transactionsToCsv(transactions ?? [], envelopeNameBySeriesId, accountNameById);
     downloadCsv(`budget-export-${todayISO()}.csv`, csv);
   }
 

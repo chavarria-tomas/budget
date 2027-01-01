@@ -9,6 +9,7 @@ import { computeSpendingTreemap } from '../reports/treemap';
 import { computeBurndown } from '../reports/burndown';
 import { computeEnvelopesForPeriod } from '../envelopes/rollover';
 import { getYearlyGoal } from '../yearlyGoal/api';
+import { listEnvelopeSeries } from '../envelopes/api';
 import EnvelopeList from '../envelopes/EnvelopeList';
 import TransactionList from '../transactions/TransactionList';
 import TransactionForm from '../transactions/TransactionForm';
@@ -35,6 +36,8 @@ export default function OverviewPage() {
   const envelopes = useLiveQuery(() => db.envelopes.toArray(), [], []);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
   const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]));
+  const envelopeSeries = useLiveQuery(() => listEnvelopeSeries(db), [], []);
+  const envelopeNameBySeriesId = new Map(envelopeSeries.map((e) => [e.seriesId, e.name]));
   const defaultCurrency = useLiveQuery(() => getDefaultCurrency(db), []);
 
   const netWorthSeries = computeNetWorthSeries(transactions ?? [], snapshots ?? []);
@@ -64,11 +67,9 @@ export default function OverviewPage() {
     weeklyActivity += -tx.amountUsd;
   }
 
+  const categoryIdBySeriesId = new Map(envelopeSeries.map((e) => [e.seriesId, e.categoryId]));
   const thisPeriodTransactions = (transactions ?? []).filter((t) => t.date.startsWith(thisPeriod));
-  const biggestCategory = computeSpendingTreemap(thisPeriodTransactions, categoryNameById)[0];
-  const biggestCategoryId = biggestCategory
-    ? [...categoryNameById.entries()].find(([, name]) => name === biggestCategory.name)?.[0]
-    : undefined;
+  const biggestCategory = computeSpendingTreemap(thisPeriodTransactions, categoryNameById, categoryIdBySeriesId)[0];
 
   const envelopesThisPeriod = computeEnvelopesForPeriod(envelopes ?? [], transactions ?? [], thisPeriod);
   const totalBudgeted = envelopesThisPeriod.reduce((sum, e) => sum + e.envelope.budgeted, 0);
@@ -108,7 +109,7 @@ export default function OverviewPage() {
       {showForm && defaultCurrency && (
         <TransactionForm
           editing={editing}
-          categoryNameById={categoryNameById}
+          envelopeNameBySeriesId={envelopeNameBySeriesId}
           onDone={handleDone}
           defaultCurrency={defaultCurrency}
         />
@@ -144,7 +145,7 @@ export default function OverviewPage() {
           <div className="value tabular amount-negative">{money(weeklyActivity)}</div>
           <div className="sub">trailing 7 days</div>
         </Link>
-        <Link className="tile" to={biggestCategoryId ? `/envelopes/${biggestCategoryId}` : '/reports'}>
+        <Link className="tile" to={biggestCategory ? '/envelopes' : '/reports'}>
           <div className="label">Biggest category this month</div>
           {biggestCategory ? (
             <>
@@ -234,7 +235,7 @@ export default function OverviewPage() {
           <EnvelopeList
             computed={envelopesThisPeriod}
             categories={categories ?? []}
-            spentHistoryByCategoryId={new Map()}
+            spentHistoryBySeriesId={new Map()}
             readOnly
           />
           <p>
@@ -244,7 +245,7 @@ export default function OverviewPage() {
 
         <div>
           <h2>Recent activity</h2>
-          <TransactionList transactions={recentTransactions} categoryNameById={categoryNameById} onEdit={handleEdit} />
+          <TransactionList transactions={recentTransactions} envelopeNameBySeriesId={envelopeNameBySeriesId} onEdit={handleEdit} />
           <p>
             <Link to="/transactions">All transactions →</Link>
           </p>

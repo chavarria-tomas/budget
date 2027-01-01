@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import { currentPeriod, shiftPeriod, formatPeriodLabel } from '../../core/period';
 import { getDefaultCurrency } from '../../core/settings/currencyPreference';
-import { computeCategoryEnvelopes, type EnvelopeComputed } from './rollover';
+import { computeSeriesEnvelopes, type EnvelopeComputed } from './rollover';
 import { copyEnvelopesToPeriod } from './api';
 import { getYearlyGoal, upsertYearlyGoal, retryYearlyGoalFx } from '../yearlyGoal/api';
 import { categoryUsage } from '../categories/api';
@@ -34,7 +34,6 @@ export default function EnvelopesPage() {
   const allTransactions = useLiveQuery(() => db.transactions.toArray(), [], []);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
   const recurringRules = useLiveQuery(() => db.recurringRules.toArray(), [], []);
-  const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]));
   const categoryUsageById = categoryUsage(categories ?? [], allEnvelopes ?? [], allTransactions ?? [], recurringRules ?? []);
   const defaultCurrency = useLiveQuery(() => getDefaultCurrency(db), []);
 
@@ -61,33 +60,29 @@ export default function EnvelopesPage() {
     setEditingGoal(false);
   }
 
-  const byCategory = new Map<string, Envelope[]>();
+  const bySeries = new Map<string, Envelope[]>();
   for (const envelope of allEnvelopes ?? []) {
-    const bucket = byCategory.get(envelope.categoryId);
+    const bucket = bySeries.get(envelope.seriesId);
     if (bucket) bucket.push(envelope);
-    else byCategory.set(envelope.categoryId, [envelope]);
+    else bySeries.set(envelope.seriesId, [envelope]);
   }
 
   const SPARKLINE_WINDOW = 6;
   const computedThisPeriod: EnvelopeComputed[] = [];
-  const spentHistoryByCategoryId = new Map<string, number[]>();
-  for (const categoryEnvelopes of byCategory.values()) {
-    const chain = computeCategoryEnvelopes(categoryEnvelopes, allTransactions ?? []);
+  const spentHistoryBySeriesId = new Map<string, number[]>();
+  for (const seriesEnvelopes of bySeries.values()) {
+    const chain = computeSeriesEnvelopes(seriesEnvelopes, allTransactions ?? []);
     const upToThisPeriod = chain.filter((c) => c.envelope.period <= period);
     const thisOne = upToThisPeriod.find((c) => c.envelope.period === period);
     if (thisOne) {
       computedThisPeriod.push(thisOne);
-      spentHistoryByCategoryId.set(
-        thisOne.envelope.categoryId,
+      spentHistoryBySeriesId.set(
+        thisOne.envelope.seriesId,
         upToThisPeriod.slice(-SPARKLINE_WINDOW).map((c) => c.spent),
       );
     }
   }
-  computedThisPeriod.sort((a, b) =>
-    (categoryNameById.get(a.envelope.categoryId) ?? '').localeCompare(
-      categoryNameById.get(b.envelope.categoryId) ?? '',
-    ),
-  );
+  computedThisPeriod.sort((a, b) => a.envelope.name.localeCompare(b.envelope.name));
   const assignedThisPeriod = computedThisPeriod.reduce((sum, c) => sum + c.envelope.budgeted, 0);
 
   const previousPeriod = shiftPeriod(period, -1);
@@ -233,7 +228,7 @@ export default function EnvelopesPage() {
       <EnvelopeList
         computed={computedThisPeriod}
         categories={categories ?? []}
-        spentHistoryByCategoryId={spentHistoryByCategoryId}
+        spentHistoryBySeriesId={spentHistoryBySeriesId}
         onEdit={handleEdit}
         editingEnvelopeId={editing?.id}
         editForm={editing ? envelopeForm : undefined}

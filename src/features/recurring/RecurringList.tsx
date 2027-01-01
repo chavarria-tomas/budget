@@ -7,7 +7,7 @@ import ConfirmDialog from '../../ui/ConfirmDialog';
 
 interface RecurringListProps {
   rules: RecurringRule[];
-  categoryNameById: Map<string, string>;
+  envelopeNameBySeriesId: Map<string, string>;
   transactions: Transaction[];
   onEdit: (rule: RecurringRule) => void;
 }
@@ -27,7 +27,7 @@ function lastPostedFor(transactions: Transaction[], ruleId: string): Transaction
   return matches.reduce((a, b) => (a.date >= b.date ? a : b));
 }
 
-export default function RecurringList({ rules, categoryNameById, transactions, onEdit }: RecurringListProps) {
+export default function RecurringList({ rules, envelopeNameBySeriesId, transactions, onEdit }: RecurringListProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
 
   if (rules.length === 0) {
@@ -64,7 +64,7 @@ export default function RecurringList({ rules, categoryNameById, transactions, o
           return (
             <tr key={rule.id} className={rule.active ? undefined : 'inactive-row'}>
               <td>{rule.payee || '—'}</td>
-              <td>{categoryNameById.get(rule.categoryId) ?? '—'}</td>
+              <td>{envelopeNameBySeriesId.get(rule.envelopeId) ?? '—'}</td>
               <td>
                 {money(rule.amountOriginal)} {rule.currency}
               </td>
@@ -91,7 +91,7 @@ export default function RecurringList({ rules, categoryNameById, transactions, o
                 <button
                   type="button"
                   onClick={() => {
-                    const name = rule.payee || categoryNameById.get(rule.categoryId) || 'this rule';
+                    const name = rule.payee || envelopeNameBySeriesId.get(rule.envelopeId) || 'this rule';
                     setPendingDelete({ id: rule.id, label: name });
                   }}
                 >

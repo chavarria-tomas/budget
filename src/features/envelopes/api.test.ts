@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest';
 import { BudgetDB } from '../../core/db/schema';
-import { upsertEnvelope, retryEnvelopeFx, copyEnvelopesToPeriod } from './api';
+import { upsertEnvelope, retryEnvelopeFx, copyEnvelopesToPeriod, listEnvelopeSeries } from './api';
 
 let db: BudgetDB;
 let dbCounter = 0;
@@ -15,7 +15,13 @@ afterEach(() => {
 
 describe('upsertEnvelope — FX resolution', () => {
   it('resolves immediately for USD, no network call needed', async () => {
-    await upsertEnvelope(db, { categoryId: 'cat-a', period: '2026-12', budgetedOriginal: 400, currency: 'USD' });
+    await upsertEnvelope(db, undefined, {
+      name: 'Groceries',
+      categoryId: 'cat-a',
+      period: '2026-12',
+      budgetedOriginal: 400,
+      currency: 'USD',
+    });
     const [envelope] = await db.envelopes.toArray();
     expect(envelope.budgeted).toBe(400);
     expect(envelope.fxStatus).toBe('resolved');
@@ -28,7 +34,13 @@ describe('upsertEnvelope — FX resolution', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    await upsertEnvelope(db, { categoryId: 'cat-a', period: '2026-12', budgetedOriginal: 400, currency: 'SGD' });
+    await upsertEnvelope(db, undefined, {
+      name: 'Groceries',
+      categoryId: 'cat-a',
+      period: '2026-12',
+      budgetedOriginal: 400,
+      currency: 'SGD',
+    });
 
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/2026-12-01?'), expect.anything());
     const [envelope] = await db.envelopes.toArray();
@@ -39,7 +51,13 @@ describe('upsertEnvelope — FX resolution', () => {
 
   it('falls back to treating budgetedOriginal as the USD figure when the FX lookup fails, never blocking the save', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    await upsertEnvelope(db, { categoryId: 'cat-a', period: '2026-12', budgetedOriginal: 400, currency: 'SGD' });
+    await upsertEnvelope(db, undefined, {
+      name: 'Groceries',
+      categoryId: 'cat-a',
+      period: '2026-12',
+      budgetedOriginal: 400,
+      currency: 'SGD',
+    });
 
     const [envelope] = await db.envelopes.toArray();
     expect(envelope.fxStatus).toBe('pending');
@@ -47,22 +65,62 @@ describe('upsertEnvelope — FX resolution', () => {
     expect(envelope.budgetedOriginal).toBe(400); // original-currency amount never lost
   });
 
-  it('updates the same envelope in place on a second call for the same category/period', async () => {
-    await upsertEnvelope(db, { categoryId: 'cat-a', period: '2026-12', budgetedOriginal: 400, currency: 'USD' });
-    const firstId = (await db.envelopes.toArray())[0].id;
-    await upsertEnvelope(db, { categoryId: 'cat-a', period: '2026-12', budgetedOriginal: 450, currency: 'USD' });
+  it('updates the same envelope in place when its id is passed', async () => {
+    await upsertEnvelope(db, undefined, {
+      name: 'Groceries',
+      categoryId: 'cat-a',
+      period: '2026-12',
+      budgetedOriginal: 400,
+      currency: 'USD',
+    });
+    const first = (await db.envelopes.toArray())[0];
+    await upsertEnvelope(db, first.id, {
+      name: 'Groceries',
+      categoryId: 'cat-a',
+      period: '2026-12',
+      budgetedOriginal: 450,
+      currency: 'USD',
+    });
 
     const envelopes = await db.envelopes.toArray();
     expect(envelopes).toHaveLength(1);
-    expect(envelopes[0].id).toBe(firstId);
+    expect(envelopes[0].id).toBe(first.id);
+    expect(envelopes[0].seriesId).toBe(first.id); // a brand new series' seriesId equals its own id
     expect(envelopes[0].budgeted).toBe(450);
+  });
+
+  it('keeps each envelope its own series, even sharing a category and period', async () => {
+    await upsertEnvelope(db, undefined, {
+      name: 'Rent',
+      categoryId: 'cat-home',
+      period: '2026-12',
+      budgetedOriginal: 1500,
+      currency: 'USD',
+    });
+    await upsertEnvelope(db, undefined, {
+      name: 'Utilities',
+      categoryId: 'cat-home',
+      period: '2026-12',
+      budgetedOriginal: 100,
+      currency: 'USD',
+    });
+
+    const envelopes = await db.envelopes.toArray();
+    expect(envelopes).toHaveLength(2);
+    expect(new Set(envelopes.map((e) => e.seriesId)).size).toBe(2);
   });
 });
 
 describe('retryEnvelopeFx', () => {
   it('resolves a previously-pending envelope once the rate becomes available', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    await upsertEnvelope(db, { categoryId: 'cat-a', period: '2026-12', budgetedOriginal: 400, currency: 'SGD' });
+    await upsertEnvelope(db, undefined, {
+      name: 'Groceries',
+      categoryId: 'cat-a',
+      period: '2026-12',
+      budgetedOriginal: 400,
+      currency: 'SGD',
+    });
     const [pending] = await db.envelopes.toArray();
     expect(pending.fxStatus).toBe('pending');
 
@@ -79,7 +137,13 @@ describe('retryEnvelopeFx', () => {
   });
 
   it('is a no-op when nothing is pending', async () => {
-    await upsertEnvelope(db, { categoryId: 'cat-a', period: '2026-12', budgetedOriginal: 400, currency: 'USD' });
+    await upsertEnvelope(db, undefined, {
+      name: 'Groceries',
+      categoryId: 'cat-a',
+      period: '2026-12',
+      budgetedOriginal: 400,
+      currency: 'USD',
+    });
     const [envelope] = await db.envelopes.toArray();
     expect(await retryEnvelopeFx(db, envelope.id)).toBe(false);
   });
@@ -94,7 +158,14 @@ describe('copyEnvelopesToPeriod', () => {
         json: async () => ({ amount: 1, base: 'SGD', date: '2026-11-01', rates: { USD: 0.7 } }),
       }),
     );
-    await upsertEnvelope(db, { categoryId: 'cat-a', period: '2026-11', budgetedOriginal: 400, currency: 'SGD' });
+    await upsertEnvelope(db, undefined, {
+      name: 'Groceries',
+      categoryId: 'cat-a',
+      period: '2026-11',
+      budgetedOriginal: 400,
+      currency: 'SGD',
+    });
+    const [original] = await db.envelopes.toArray();
 
     vi.stubGlobal(
       'fetch',
@@ -109,5 +180,56 @@ describe('copyEnvelopesToPeriod', () => {
     const decEnvelope = await db.envelopes.where('period').equals('2026-12').first();
     expect(decEnvelope?.budgetedOriginal).toBe(400); // same original amount
     expect(decEnvelope?.budgeted).toBeCloseTo(300); // but re-locked to December's rate, not November's 280
+    expect(decEnvelope?.seriesId).toBe(original.seriesId); // same series, new period row
+    expect(decEnvelope?.id).not.toBe(original.id); // a distinct row, though
+  });
+
+  it('skips a series that already has a row in the target period', async () => {
+    const seriesId = crypto.randomUUID();
+    await upsertEnvelope(db, undefined, {
+      seriesId,
+      name: 'Rent',
+      categoryId: 'cat-home',
+      period: '2026-11',
+      budgetedOriginal: 1500,
+      currency: 'USD',
+    });
+    await upsertEnvelope(db, undefined, {
+      seriesId,
+      name: 'Rent',
+      categoryId: 'cat-home',
+      period: '2026-12',
+      budgetedOriginal: 1600,
+      currency: 'USD',
+    });
+
+    const copied = await copyEnvelopesToPeriod(db, '2026-11', '2026-12');
+    expect(copied).toBe(0);
+    const decEnvelope = await db.envelopes.where('period').equals('2026-12').first();
+    expect(decEnvelope?.budgetedOriginal).toBe(1600); // untouched
+  });
+});
+
+describe('listEnvelopeSeries', () => {
+  it('returns one entry per series, using the latest period\'s name/category', async () => {
+    await upsertEnvelope(db, undefined, {
+      name: 'Groceries',
+      categoryId: 'cat-a',
+      period: '2026-11',
+      budgetedOriginal: 400,
+      currency: 'USD',
+    });
+    const [original] = await db.envelopes.toArray();
+    await upsertEnvelope(db, undefined, {
+      seriesId: original.seriesId,
+      name: 'Food',
+      categoryId: 'cat-a',
+      period: '2026-12',
+      budgetedOriginal: 450,
+      currency: 'USD',
+    });
+
+    const series = await listEnvelopeSeries(db);
+    expect(series).toEqual([{ seriesId: original.seriesId, name: 'Food', categoryId: 'cat-a' }]);
   });
 });

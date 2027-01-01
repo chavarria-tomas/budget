@@ -3,10 +3,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import { currentPeriod } from '../../core/period';
 import { getDefaultCurrency } from '../../core/settings/currencyPreference';
+import { listEnvelopeSeries } from '../envelopes/api';
 import TransactionForm from './TransactionForm';
 import TransactionList from './TransactionList';
 import TransactionFilters from './TransactionFilters';
-import { filterTransactions, EMPTY_FILTERS, type TransactionFilterState } from './filterTransactions';
+import { filterTransactions, EMPTY_FILTERS, type TransactionFilterState, type EnvelopeInfo } from './filterTransactions';
 import type { Transaction } from './types';
 
 function money(n: number): string {
@@ -25,7 +26,11 @@ export default function TransactionsPage() {
     [],
   );
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
-  const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]));
+  const envelopeSeries = useLiveQuery(() => listEnvelopeSeries(db), [], []);
+  const envelopeNameBySeriesId = new Map(envelopeSeries.map((e) => [e.seriesId, e.name]));
+  const envelopeInfoBySeriesId = new Map<string, EnvelopeInfo>(
+    envelopeSeries.map((e) => [e.seriesId, { name: e.name, categoryId: e.categoryId }]),
+  );
   const defaultCurrency = useLiveQuery(() => getDefaultCurrency(db), []);
 
   const thisPeriod = currentPeriod();
@@ -40,7 +45,7 @@ export default function TransactionsPage() {
     else incomeThisMonth += tx.amountUsd;
   }
 
-  const filtered = filterTransactions(transactions ?? [], filters, categoryNameById);
+  const filtered = filterTransactions(transactions ?? [], filters, envelopeInfoBySeriesId);
   const allTags = [...new Set((transactions ?? []).flatMap((t) => t.tags ?? []))].sort();
 
   function handleEdit(tx: Transaction) {
@@ -75,7 +80,7 @@ export default function TransactionsPage() {
       {showForm && defaultCurrency && (
         <TransactionForm
           editing={editing}
-          categoryNameById={categoryNameById}
+          envelopeNameBySeriesId={envelopeNameBySeriesId}
           onDone={handleDone}
           defaultCurrency={defaultCurrency}
         />
@@ -83,7 +88,7 @@ export default function TransactionsPage() {
 
       <TransactionFilters value={filters} onChange={setFilters} categories={categories ?? []} tags={allTags} />
 
-      <TransactionList transactions={filtered} categoryNameById={categoryNameById} onEdit={handleEdit} />
+      <TransactionList transactions={filtered} envelopeNameBySeriesId={envelopeNameBySeriesId} onEdit={handleEdit} />
 
       {!showForm && (
         <button type="button" className="fab" onClick={() => setShowForm(true)} aria-label="Add transaction">

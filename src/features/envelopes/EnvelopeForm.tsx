@@ -27,6 +27,9 @@ export default function EnvelopeForm({
   defaultCurrency,
   onDone,
 }: EnvelopeFormProps) {
+  // Free text, independent of the category's name — unlike Category, this stays
+  // editable even once the envelope already exists.
+  const [name, setName] = useState(editing?.name ?? '');
   // A category is a separate, deliberately-created thing (see CategoryForm) — this
   // form only ever picks one of the existing ones, never creates or renames.
   const [categoryId, setCategoryId] = useState(editing?.categoryId ?? '');
@@ -84,6 +87,10 @@ export default function EnvelopeForm({
     e.preventDefault();
     setError(null);
 
+    if (!name.trim()) {
+      setError('Name this envelope.');
+      return;
+    }
     if (!editing && !categoryId) {
       setError('Pick a category.');
       return;
@@ -129,7 +136,8 @@ export default function EnvelopeForm({
         }
       : undefined;
 
-    await upsertEnvelope(db, {
+    const { seriesId } = await upsertEnvelope(db, editing?.id, {
+      name: name.trim(),
       categoryId: resolvedCategoryId,
       period,
       budgetedOriginal,
@@ -140,7 +148,7 @@ export default function EnvelopeForm({
     if (!editing && addRecurring) {
       await upsertRecurringRule(db, undefined, {
         payee: recurringPayee || undefined,
-        categoryId: resolvedCategoryId,
+        envelopeId: seriesId,
         amountOriginal: recurringAmountNum,
         currency: currency.trim().toUpperCase() || defaultCurrency,
         frequency: { unit: recurringUnit, interval: recurringIntervalNum },
@@ -154,6 +162,11 @@ export default function EnvelopeForm({
 
   return (
     <form onSubmit={handleSubmit} className="envelope-form">
+      <div className="field-row">
+        <label htmlFor="env-name">Name</label>
+        <input id="env-name" type="text" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      </div>
+
       <div className="field-row">
         <label htmlFor="env-category">Category</label>
         {editing ? (

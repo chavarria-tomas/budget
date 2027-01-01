@@ -8,7 +8,7 @@ import type { RecurringRule } from './types';
 
 export interface RecurringRuleInput {
   payee?: string;
-  categoryId: string;
+  envelopeId: string;
   amountOriginal: number;
   currency: string;
   frequency: RecurringRule['frequency'];
@@ -28,7 +28,7 @@ export async function upsertRecurringRule(
     id: ruleId,
     accountId: DEBIT_ACCOUNT_ID,
     payee: input.payee,
-    categoryId: input.categoryId,
+    envelopeId: input.envelopeId,
     amountOriginal: input.amountOriginal,
     currency: input.currency,
     frequency: input.frequency,
@@ -77,7 +77,7 @@ export async function postDueRecurringRules(db: BudgetDB, asOf: string = todayIS
             payee: rule.payee,
             amountOriginal: rule.amountOriginal,
             currency: rule.currency,
-            splits: [{ categoryId: rule.categoryId, amountOriginal: rule.amountOriginal }],
+            splits: [{ envelopeId: rule.envelopeId, amountOriginal: rule.amountOriginal }],
             isTransfer: rule.isTransfer ?? false,
             transferAccountId: rule.isTransfer ? rule.transferAccountId : undefined,
             needsConfirmation: true,

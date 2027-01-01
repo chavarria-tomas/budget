@@ -1,6 +1,7 @@
 import type { BudgetDB } from '../db/schema';
 import { updateValues, clearValues } from './sheetsClient';
 import { ACCOUNT_TYPE_DISPLAY_ORDER } from '../../features/accounts/constants';
+import { listEnvelopeSeries } from '../../features/envelopes/api';
 
 function money(n: number): string {
   return n.toFixed(2);
@@ -12,7 +13,7 @@ export interface OverviewData {
   transactions: {
     date: string;
     payee: string;
-    category: string;
+    envelope: string;
     amount: string;
     currency: string;
     notes: string;
@@ -33,22 +34,22 @@ export function buildOverviewRows(data: OverviewData): string[][] {
   rows.push([]);
 
   rows.push(['Transactions']);
-  rows.push(['Date', 'Payee', 'Category', 'Amount', 'Currency', 'Notes']);
+  rows.push(['Date', 'Payee', 'Envelope', 'Amount', 'Currency', 'Notes']);
   for (const tx of data.transactions) {
-    rows.push([tx.date, tx.payee, tx.category, tx.amount, tx.currency, tx.notes]);
+    rows.push([tx.date, tx.payee, tx.envelope, tx.amount, tx.currency, tx.notes]);
   }
 
   return rows;
 }
 
 export async function gatherOverviewData(db: BudgetDB): Promise<OverviewData> {
-  const [accounts, transactions, categories, snapshots] = await Promise.all([
+  const [accounts, transactions, envelopeSeries, snapshots] = await Promise.all([
     db.accounts.toArray(),
     db.transactions.orderBy('date').reverse().toArray(),
-    db.categories.toArray(),
+    listEnvelopeSeries(db),
     db.balanceSnapshots.toArray(),
   ]);
-  const categoryNameById = new Map(categories.map((c) => [c.id, c.name]));
+  const envelopeNameBySeriesId = new Map(envelopeSeries.map((e) => [e.seriesId, e.name]));
 
   const accountRows = [...accounts]
     .sort((a, b) => ACCOUNT_TYPE_DISPLAY_ORDER.indexOf(a.type) - ACCOUNT_TYPE_DISPLAY_ORDER.indexOf(b.type))
@@ -74,7 +75,7 @@ export async function gatherOverviewData(db: BudgetDB): Promise<OverviewData> {
     transactions: transactions.map((tx) => ({
       date: tx.date,
       payee: tx.payee ?? '',
-      category: tx.splits.map((s) => categoryNameById.get(s.categoryId) ?? '').join(', '),
+      envelope: tx.splits.map((s) => envelopeNameBySeriesId.get(s.envelopeId) ?? '').join(', '),
       amount: money(tx.amountOriginal),
       currency: tx.currency,
       notes: tx.notes ?? '',

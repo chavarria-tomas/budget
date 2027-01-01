@@ -5,10 +5,17 @@ export interface TreemapNode {
   value: number;
 }
 
-/** Spend-by-category totals for whatever set of transactions is passed in (already period-filtered by the caller). */
+/**
+ * Spend-by-category totals for whatever set of transactions is passed in
+ * (already period-filtered by the caller). Splits carry an envelope's seriesId, not a
+ * categoryId directly — `categoryIdBySeriesId` resolves each split's category, since
+ * this report stays a category-level grouping even though budgeting moved to
+ * envelopes.
+ */
 export function computeSpendingTreemap(
   transactions: Transaction[],
   categoryNameById: Map<string, string>,
+  categoryIdBySeriesId: Map<string, string>,
 ): TreemapNode[] {
   const totals = new Map<string, number>();
   for (const tx of transactions) {
@@ -16,7 +23,9 @@ export function computeSpendingTreemap(
     for (const split of tx.splits) {
       const spend = Math.max(0, -(split.amountUsd ?? 0));
       if (spend === 0) continue;
-      totals.set(split.categoryId, (totals.get(split.categoryId) ?? 0) + spend);
+      const categoryId = categoryIdBySeriesId.get(split.envelopeId);
+      if (!categoryId) continue;
+      totals.set(categoryId, (totals.get(categoryId) ?? 0) + spend);
     }
   }
 

@@ -3,7 +3,7 @@ import { previewUpcoming } from './scheduler';
 
 interface UpcomingTimelineProps {
   rules: RecurringRule[];
-  categoryNameById: Map<string, string>;
+  envelopeNameBySeriesId: Map<string, string>;
   occurrencesPerRule?: number;
 }
 
@@ -12,7 +12,11 @@ function money(n: number): string {
   return `${sign}$${Math.abs(n).toFixed(2)}`;
 }
 
-export default function UpcomingTimeline({ rules, categoryNameById, occurrencesPerRule = 3 }: UpcomingTimelineProps) {
+export default function UpcomingTimeline({
+  rules,
+  envelopeNameBySeriesId,
+  occurrencesPerRule = 3,
+}: UpcomingTimelineProps) {
   const active = rules.filter((r) => r.active);
   const items = active
     .flatMap((rule) =>
@@ -28,8 +32,8 @@ export default function UpcomingTimeline({ rules, categoryNameById, occurrencesP
     <ul className="upcoming-timeline">
       {items.map(({ date, rule }, i) => (
         <li key={`${rule.id}-${date}-${i}`}>
-          <strong>{date}</strong> — {rule.payee || categoryNameById.get(rule.categoryId) || 'Recurring'} (
-          {categoryNameById.get(rule.categoryId) ?? '—'}): {money(rule.amountOriginal)} {rule.currency}
+          <strong>{date}</strong> — {rule.payee || envelopeNameBySeriesId.get(rule.envelopeId) || 'Recurring'} (
+          {envelopeNameBySeriesId.get(rule.envelopeId) ?? '—'}): {money(rule.amountOriginal)} {rule.currency}
         </li>
       ))}
     </ul>

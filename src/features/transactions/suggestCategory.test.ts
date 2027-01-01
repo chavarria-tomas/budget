@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { suggestCategoryForPayee } from './suggestCategory';
+import { suggestEnvelopeForPayee } from './suggestCategory';
 import type { Transaction } from './types';
 
-function tx(date: string, payee: string, categoryId: string): Transaction {
+function tx(date: string, payee: string, envelopeId: string): Transaction {
   return {
     id: crypto.randomUUID(),
     accountId: 'account-debit',
     date,
     payee,
-    splits: [{ categoryId, amountOriginal: -10, amountUsd: -10 }],
+    splits: [{ envelopeId, amountOriginal: -10, amountUsd: -10 }],
     amountOriginal: -10,
     currency: 'USD',
     amountUsd: -10,
@@ -18,26 +18,26 @@ function tx(date: string, payee: string, categoryId: string): Transaction {
   };
 }
 
-describe('suggestCategoryForPayee', () => {
-  it('suggests the category from the most recent matching transaction', () => {
+describe('suggestEnvelopeForPayee', () => {
+  it('suggests the envelope from the most recent matching transaction', () => {
     const transactions = [
-      tx('2026-01-01', 'Starbucks', 'cat-coffee'),
-      tx('2026-02-01', 'Starbucks', 'cat-dining'),
+      tx('2026-01-01', 'Starbucks', 'env-coffee'),
+      tx('2026-02-01', 'Starbucks', 'env-dining'),
     ];
-    expect(suggestCategoryForPayee(transactions, 'Starbucks')).toBe('cat-dining');
+    expect(suggestEnvelopeForPayee(transactions, 'Starbucks')).toBe('env-dining');
   });
 
   it('matches case-insensitively and trims whitespace', () => {
-    const transactions = [tx('2026-01-01', 'Whole Foods', 'cat-groceries')];
-    expect(suggestCategoryForPayee(transactions, '  whole foods  ')).toBe('cat-groceries');
+    const transactions = [tx('2026-01-01', 'Whole Foods', 'env-groceries')];
+    expect(suggestEnvelopeForPayee(transactions, '  whole foods  ')).toBe('env-groceries');
   });
 
   it('returns undefined for an unknown payee', () => {
-    const transactions = [tx('2026-01-01', 'Whole Foods', 'cat-groceries')];
-    expect(suggestCategoryForPayee(transactions, 'Trader Joes')).toBeUndefined();
+    const transactions = [tx('2026-01-01', 'Whole Foods', 'env-groceries')];
+    expect(suggestEnvelopeForPayee(transactions, 'Trader Joes')).toBeUndefined();
   });
 
   it('returns undefined for an empty payee', () => {
-    expect(suggestCategoryForPayee([], '   ')).toBeUndefined();
+    expect(suggestEnvelopeForPayee([], '   ')).toBeUndefined();
   });
 });

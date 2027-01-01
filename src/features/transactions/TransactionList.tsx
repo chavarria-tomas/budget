@@ -7,7 +7,7 @@ import ConfirmDialog from '../../ui/ConfirmDialog';
 
 interface TransactionListProps {
   transactions: Transaction[];
-  categoryNameById: Map<string, string>;
+  envelopeNameBySeriesId: Map<string, string>;
   onEdit: (tx: Transaction) => void;
 }
 
@@ -24,7 +24,7 @@ function formatUsdEquivalent(tx: Transaction): string | null {
   return `${sign}$${Math.abs(tx.amountUsd).toFixed(2)}`;
 }
 
-export default function TransactionList({ transactions, categoryNameById, onEdit }: TransactionListProps) {
+export default function TransactionList({ transactions, envelopeNameBySeriesId, onEdit }: TransactionListProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
 
   if (transactions.length === 0) {
@@ -43,10 +43,10 @@ export default function TransactionList({ transactions, categoryNameById, onEdit
         onCancel={() => setPendingDelete(undefined)}
       />
       {transactions.map((tx) => {
-        const primaryCategoryId = tx.splits[0]?.categoryId;
+        const primaryEnvelopeId = tx.splits[0]?.envelopeId;
         const categoryName =
           tx.splits.length > 0
-            ? tx.splits.map((s) => categoryNameById.get(s.categoryId) ?? '—').join(', ')
+            ? tx.splits.map((s) => envelopeNameBySeriesId.get(s.envelopeId) ?? '—').join(', ')
             : '—';
         return (
           <div
@@ -62,7 +62,7 @@ export default function TransactionList({ transactions, categoryNameById, onEdit
               }
             }}
           >
-            <div className="cat-dot" style={{ background: primaryCategoryId ? colorForCategory(primaryCategoryId) : 'var(--ink-faint)' }} />
+            <div className="cat-dot" style={{ background: primaryEnvelopeId ? colorForCategory(primaryEnvelopeId) : 'var(--ink-faint)' }} />
             <div className="meta">
               <div className="payee">{tx.payee || categoryName}</div>
               <div className="sub">

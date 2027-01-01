@@ -35,13 +35,13 @@ describe('createTransaction — FX resolution', () => {
         json: async () => ({ amount: 1, base: 'EUR', date: '2026-01-15', rates: { USD: 1.1 } }),
       }),
     );
-    const categoryId = await makeCategory('Travel');
+    const envelopeId = await makeCategory('Travel');
 
     const id = await createTransaction(db, {
       date: '2026-01-15',
       amountOriginal: -100,
       currency: 'EUR',
-      splits: [{ categoryId, amountOriginal: -100 }],
+      splits: [{ envelopeId, amountOriginal: -100 }],
       isTransfer: false,
     });
 
@@ -53,13 +53,13 @@ describe('createTransaction — FX resolution', () => {
 
   it('falls back to pending without throwing when offline, never blocking the save', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    const categoryId = await makeCategory('Travel');
+    const envelopeId = await makeCategory('Travel');
 
     const id = await createTransaction(db, {
       date: '2026-01-15',
       amountOriginal: -100,
       currency: 'EUR',
-      splits: [{ categoryId, amountOriginal: -100 }],
+      splits: [{ envelopeId, amountOriginal: -100 }],
       isTransfer: false,
     });
 
@@ -73,12 +73,12 @@ describe('createTransaction — FX resolution', () => {
 describe('retryFxForTransaction / resolvePendingTransactions', () => {
   it('resolves a pending transaction once the network is available again', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    const categoryId = await makeCategory('Travel');
+    const envelopeId = await makeCategory('Travel');
     const id = await createTransaction(db, {
       date: '2026-01-15',
       amountOriginal: -50,
       currency: 'GBP',
-      splits: [{ categoryId, amountOriginal: -50 }],
+      splits: [{ envelopeId, amountOriginal: -50 }],
       isTransfer: false,
     });
     expect((await db.transactions.get(id))?.fxStatus).toBe('pending');
@@ -101,19 +101,19 @@ describe('retryFxForTransaction / resolvePendingTransactions', () => {
 
   it('resolvePendingTransactions sweeps every pending transaction in one pass', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    const categoryId = await makeCategory('Travel');
+    const envelopeId = await makeCategory('Travel');
     await createTransaction(db, {
       date: '2026-01-15',
       amountOriginal: -10,
       currency: 'EUR',
-      splits: [{ categoryId, amountOriginal: -10 }],
+      splits: [{ envelopeId, amountOriginal: -10 }],
       isTransfer: false,
     });
     await createTransaction(db, {
       date: '2026-01-16',
       amountOriginal: -20,
       currency: 'EUR',
-      splits: [{ categoryId, amountOriginal: -20 }],
+      splits: [{ envelopeId, amountOriginal: -20 }],
       isTransfer: false,
     });
 
@@ -134,12 +134,12 @@ describe('retryFxForTransaction / resolvePendingTransactions', () => {
 
   it('markFxOriginalOnly stops a transaction from being retried', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    const categoryId = await makeCategory('Travel');
+    const envelopeId = await makeCategory('Travel');
     const id = await createTransaction(db, {
       date: '2026-01-15',
       amountOriginal: -10,
       currency: 'EUR',
-      splits: [{ categoryId, amountOriginal: -10 }],
+      splits: [{ envelopeId, amountOriginal: -10 }],
       isTransfer: false,
     });
 
@@ -163,18 +163,19 @@ describe('deleteAllTransactions', () => {
   it('removes every transaction but leaves the category that held them', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     const categoryId = await makeCategory('Groceries');
+    const envelopeId = categoryId;
     await createTransaction(db, {
       date: '2026-01-15',
       amountOriginal: -10,
       currency: 'USD',
-      splits: [{ categoryId, amountOriginal: -10 }],
+      splits: [{ envelopeId, amountOriginal: -10 }],
       isTransfer: false,
     });
     await createTransaction(db, {
       date: '2026-01-16',
       amountOriginal: -20,
       currency: 'USD',
-      splits: [{ categoryId, amountOriginal: -20 }],
+      splits: [{ envelopeId, amountOriginal: -20 }],
       isTransfer: false,
     });
 

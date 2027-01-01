@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { computeCategoryEnvelopes, computeEnvelopesForPeriod } from './rollover';
+import { computeSeriesEnvelopes, computeEnvelopesForPeriod } from './rollover';
 import type { Envelope } from './types';
 import type { Transaction } from '../transactions/types';
 
 const CATEGORY = 'cat-groceries';
+const SERIES = 'series-groceries';
 
 function envelope(period: string, budgeted: number, savingsTarget?: Envelope['savingsTarget']): Envelope {
-  return { id: `env-${period}`, categoryId: CATEGORY, period, budgeted, savingsTarget };
+  return { id: `env-${period}`, seriesId: SERIES, name: 'Groceries', categoryId: CATEGORY, period, budgeted, savingsTarget };
 }
 
-function expense(period: string, amountUsd: number): Transaction {
+function expense(period: string, amountUsd: number, envelopeId: string = SERIES): Transaction {
   return {
     id: crypto.randomUUID(),
     accountId: 'account-debit',
     date: `${period}-15`,
-    splits: [{ categoryId: CATEGORY, amountOriginal: amountUsd, amountUsd }],
+    splits: [{ envelopeId, amountOriginal: amountUsd, amountUsd }],
     amountOriginal: amountUsd,
     currency: 'USD',
     amountUsd,
@@ -24,9 +25,9 @@ function expense(period: string, amountUsd: number): Transaction {
   };
 }
 
-describe('computeCategoryEnvelopes', () => {
+describe('computeSeriesEnvelopes', () => {
   it('computes spent and remaining for a single period with no rollover history', () => {
-    const [result] = computeCategoryEnvelopes([envelope('2026-01', 500)], [expense('2026-01', -120)]);
+    const [result] = computeSeriesEnvelopes([envelope('2026-01', 500)], [expense('2026-01', -120)]);
     expect(result.spent).toBe(120);
     expect(result.rolloverIn).toBe(0);
     expect(result.remaining).toBe(380);
@@ -35,7 +36,7 @@ describe('computeCategoryEnvelopes', () => {
   it('carries a positive remaining forward as next period\'s rolloverIn', () => {
     const envelopes = [envelope('2026-01', 500), envelope('2026-02', 500)];
     const transactions = [expense('2026-01', -100), expense('2026-02', -200)];
-    const [jan, feb] = computeCategoryEnvelopes(envelopes, transactions);
+    const [jan, feb] = computeSeriesEnvelopes(envelopes, transactions);
 
     expect(jan.remaining).toBe(400);
     expect(feb.rolloverIn).toBe(400);
@@ -45,7 +46,7 @@ describe('computeCategoryEnvelopes', () => {
   it('carries overspend forward as negative rolloverIn (debt)', () => {
     const envelopes = [envelope('2026-01', 200), envelope('2026-02', 200)];
     const transactions = [expense('2026-01', -350), expense('2026-02', -50)];
-    const [jan, feb] = computeCategoryEnvelopes(envelopes, transactions);
+    const [jan, feb] = computeSeriesEnvelopes(envelopes, transactions);
 
     expect(jan.remaining).toBe(-150);
     expect(feb.rolloverIn).toBe(-150);
@@ -55,7 +56,7 @@ describe('computeCategoryEnvelopes', () => {
   it('chains rollover across three or more periods', () => {
     const envelopes = ['2026-01', '2026-02', '2026-03'].map((p) => envelope(p, 100));
     const transactions = [expense('2026-01', -50), expense('2026-02', -200), expense('2026-03', -10)];
-    const [, , mar] = computeCategoryEnvelopes(envelopes, transactions);
+    const [, , mar] = computeSeriesEnvelopes(envelopes, transactions);
 
     // Jan: 100 - 50 = 50 remaining. Feb: 100 + 50 - 200 = -50. Mar: 100 - 50 - 10 = 40.
     expect(mar.rolloverIn).toBe(-50);
@@ -68,15 +69,15 @@ describe('computeCategoryEnvelopes', () => {
       isTransfer: true,
       transferAccountId: 'account-stocks',
     };
-    const [result] = computeCategoryEnvelopes([envelope('2026-01', 500)], [transfer]);
+    const [result] = computeSeriesEnvelopes([envelope('2026-01', 500)], [transfer]);
     expect(result.spent).toBe(0);
     expect(result.remaining).toBe(500);
   });
 
-  it('ignores splits from transactions in other periods or other categories', () => {
-    const otherCategory: Transaction = { ...expense('2026-01', -80), splits: [{ categoryId: 'other-cat', amountOriginal: -80, amountUsd: -80 }] };
+  it('ignores splits from transactions in other periods or other envelopes', () => {
+    const otherEnvelope: Transaction = { ...expense('2026-01', -80), splits: [{ envelopeId: 'other-series', amountOriginal: -80, amountUsd: -80 }] };
     const otherPeriod = expense('2026-02', -60);
-    const [result] = computeCategoryEnvelopes([envelope('2026-01', 500)], [otherCategory, otherPeriod]);
+    const [result] = computeSeriesEnvelopes([envelope('2026-01', 500)], [otherEnvelope, otherPeriod]);
     expect(result.spent).toBe(0);
   });
 
@@ -88,7 +89,7 @@ describe('computeCategoryEnvelopes', () => {
       envelope('2027-01', 100, yearly),
     ];
     const transactions = [expense('2026-11', -20), expense('2026-12', -10)];
-    const [, dec, jan] = computeCategoryEnvelopes(envelopes, transactions);
+    const [, dec, jan] = computeSeriesEnvelopes(envelopes, transactions);
 
     expect(dec.remaining).toBe(170); // 80 rollover-in + 100 budgeted - 10 spent, still within 2026
     expect(jan.rolloverIn).toBe(0); // new year — does NOT carry forward despite dec.remaining being 170
@@ -97,7 +98,7 @@ describe('computeCategoryEnvelopes', () => {
 
   it('does NOT reset a regular (non-yearly) envelope at the year boundary', () => {
     const envelopes = [envelope('2026-12', 100), envelope('2027-01', 100)];
-    const [dec, jan] = computeCategoryEnvelopes(envelopes, [expense('2026-12', -40)]);
+    const [dec, jan] = computeSeriesEnvelopes(envelopes, [expense('2026-12', -40)]);
 
     expect(dec.remaining).toBe(60);
     expect(jan.rolloverIn).toBe(60); // ordinary envelopes keep carrying forward across years
@@ -105,9 +106,16 @@ describe('computeCategoryEnvelopes', () => {
 });
 
 describe('computeEnvelopesForPeriod', () => {
-  it('returns envelopes across every category, filtered to the given period', () => {
-    const otherCategoryEnvelope = { id: 'env-other', categoryId: 'cat-other', period: '2026-01', budgeted: 50 };
-    const envelopes = [envelope('2026-01', 500), envelope('2026-02', 500), otherCategoryEnvelope];
+  it('returns envelopes across every series, filtered to the given period', () => {
+    const otherSeriesEnvelope: Envelope = {
+      id: 'env-other',
+      seriesId: 'series-other',
+      name: 'Other',
+      categoryId: 'cat-other',
+      period: '2026-01',
+      budgeted: 50,
+    };
+    const envelopes = [envelope('2026-01', 500), envelope('2026-02', 500), otherSeriesEnvelope];
     const result = computeEnvelopesForPeriod(envelopes, [], '2026-01');
     expect(result.map((c) => c.envelope.id).sort()).toEqual(['env-2026-01', 'env-other'].sort());
   });

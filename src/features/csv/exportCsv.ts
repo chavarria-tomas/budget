@@ -8,7 +8,7 @@ const HEADER = [
   'notes',
   'currency',
   'amountOriginal',
-  'categoryName',
+  'envelopeName',
   'splitAmountOriginal',
   'isTransfer',
   'transferAccountName',
@@ -17,13 +17,13 @@ const HEADER = [
 /** One CSV row per split, sharing the transaction's id as a grouping key (round-tripped by importCsv). */
 export function transactionsToCsv(
   transactions: Transaction[],
-  categoryNameById: Map<string, string>,
+  envelopeNameBySeriesId: Map<string, string>,
   accountNameById: Map<string, string>,
 ): string {
   const rows: string[][] = [HEADER];
 
   for (const tx of transactions) {
-    const splits = tx.splits.length > 0 ? tx.splits : [{ categoryId: '', amountOriginal: tx.amountOriginal }];
+    const splits = tx.splits.length > 0 ? tx.splits : [{ envelopeId: '', amountOriginal: tx.amountOriginal }];
     for (const split of splits) {
       rows.push([
         tx.id,
@@ -32,7 +32,7 @@ export function transactionsToCsv(
         tx.notes ?? '',
         tx.currency,
         String(tx.amountOriginal),
-        categoryNameById.get(split.categoryId) ?? '',
+        envelopeNameBySeriesId.get(split.envelopeId) ?? '',
         String(split.amountOriginal),
         String(tx.isTransfer),
         (tx.transferAccountId && accountNameById.get(tx.transferAccountId)) || '',

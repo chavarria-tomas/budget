@@ -1,5 +1,7 @@
 export interface TransactionSplit {
-  categoryId: string;
+  // References an Envelope's seriesId, not a category directly — category (for
+  // reports) is always derived via the envelope, never stored redundantly here.
+  envelopeId: string;
   amountOriginal: number;
   amountUsd: number | null;
 }

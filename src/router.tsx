@@ -21,7 +21,7 @@ export const router = createHashRouter([
       { index: true, element: <OverviewPage /> },
       { path: 'transactions', element: <TransactionsPage /> },
       { path: 'envelopes', element: <EnvelopesPage /> },
-      { path: 'envelopes/:categoryId', element: <CategoryDetailPage /> },
+      { path: 'envelopes/:seriesId', element: <CategoryDetailPage /> },
       { path: 'accounts', element: <AccountsPage /> },
       { path: 'recurring', element: <RecurringPage /> },
       { path: 'reports', element: <ReportsRoute /> },

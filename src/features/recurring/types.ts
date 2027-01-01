@@ -2,7 +2,8 @@ export interface RecurringRule {
   id: string;
   accountId: string;
   payee?: string;
-  categoryId: string;
+  // References an Envelope's seriesId — see TransactionSplit.envelopeId.
+  envelopeId: string;
   amountOriginal: number;
   currency: string;
   frequency: { unit: 'day' | 'week' | 'month' | 'year'; interval: number };

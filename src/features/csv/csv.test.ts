@@ -13,10 +13,20 @@ beforeEach(() => {
   db = new BudgetDB(`test-csv-${dbCounter++}`);
 });
 
-async function makeCategory(name: string): Promise<string> {
-  const id = crypto.randomUUID();
-  await appendEvent(db, 'category', id, 'create', { id, name });
-  return id;
+/** Seeds a category and one envelope under it, returning the envelope's seriesId. */
+async function makeEnvelope(targetDb: BudgetDB, name: string): Promise<string> {
+  const categoryId = crypto.randomUUID();
+  await appendEvent(targetDb, 'category', categoryId, 'create', { id: categoryId, name });
+  const envelopeId = crypto.randomUUID();
+  await appendEvent(targetDb, 'envelope', envelopeId, 'create', {
+    id: envelopeId,
+    seriesId: envelopeId,
+    name,
+    categoryId,
+    period: '2026-01',
+    budgeted: 0,
+  });
+  return envelopeId;
 }
 
 async function seedAccounts() {
@@ -25,24 +35,25 @@ async function seedAccounts() {
 }
 
 describe('CSV export/import round-trip', () => {
-  it('round-trips a simple single-category transaction', async () => {
+  it('round-trips a simple single-envelope transaction, matching by name into the target db', async () => {
     await seedAccounts();
-    const categoryId = await makeCategory('Groceries');
+    const envelopeId = await makeEnvelope(db, 'Groceries');
     await createTransaction(db, {
       date: '2026-01-15',
       payee: 'Whole Foods',
       notes: 'weekly shop',
       amountOriginal: -60,
       currency: 'USD',
-      splits: [{ categoryId, amountOriginal: -60 }],
+      splits: [{ envelopeId, amountOriginal: -60 }],
       isTransfer: false,
     });
 
-    const categoryNameById = new Map([[categoryId, 'Groceries']]);
+    const envelopeNameBySeriesId = new Map([[envelopeId, 'Groceries']]);
     const accountNameById = new Map<string, string>();
-    const csv = transactionsToCsv(await db.transactions.toArray(), categoryNameById, accountNameById);
+    const csv = transactionsToCsv(await db.transactions.toArray(), envelopeNameBySeriesId, accountNameById);
 
     const freshDb = new BudgetDB(`test-csv-import-${dbCounter++}`);
+    const freshEnvelopeId = await makeEnvelope(freshDb, 'Groceries');
     const result = await importTransactionsFromCsv(freshDb, csv);
     expect(result.errors).toEqual([]);
     expect(result.imported).toBe(1);
@@ -54,30 +65,33 @@ describe('CSV export/import round-trip', () => {
     expect(imported.amountOriginal).toBe(-60);
     expect(imported.splits).toHaveLength(1);
     expect(imported.splits[0].amountOriginal).toBe(-60);
+    expect(imported.splits[0].envelopeId).toBe(freshEnvelopeId); // matched by name, not the source's id
   });
 
-  it('round-trips a split transaction across multiple categories', async () => {
+  it('round-trips a split transaction across multiple envelopes', async () => {
     await seedAccounts();
-    const catA = await makeCategory('Category A');
-    const catB = await makeCategory('Category B');
+    const envA = await makeEnvelope(db, 'Envelope A');
+    const envB = await makeEnvelope(db, 'Envelope B');
     await createTransaction(db, {
       date: '2026-01-15',
       amountOriginal: -10,
       currency: 'USD',
       splits: [
-        { categoryId: catA, amountOriginal: -7 },
-        { categoryId: catB, amountOriginal: -3 },
+        { envelopeId: envA, amountOriginal: -7 },
+        { envelopeId: envB, amountOriginal: -3 },
       ],
       isTransfer: false,
     });
 
-    const categoryNameById = new Map([
-      [catA, 'Category A'],
-      [catB, 'Category B'],
+    const envelopeNameBySeriesId = new Map([
+      [envA, 'Envelope A'],
+      [envB, 'Envelope B'],
     ]);
-    const csv = transactionsToCsv(await db.transactions.toArray(), categoryNameById, new Map());
+    const csv = transactionsToCsv(await db.transactions.toArray(), envelopeNameBySeriesId, new Map());
 
     const freshDb = new BudgetDB(`test-csv-import-${dbCounter++}`);
+    await makeEnvelope(freshDb, 'Envelope A');
+    await makeEnvelope(freshDb, 'Envelope B');
     const result = await importTransactionsFromCsv(freshDb, csv);
     expect(result.imported).toBe(1);
 
@@ -88,22 +102,23 @@ describe('CSV export/import round-trip', () => {
 
   it('round-trips a transfer transaction, resolving the account by name', async () => {
     await seedAccounts();
-    const categoryId = await makeCategory('Investing');
+    const envelopeId = await makeEnvelope(db, 'Investing');
     await createTransaction(db, {
       date: '2026-01-15',
       amountOriginal: -500,
       currency: 'USD',
-      splits: [{ categoryId, amountOriginal: -500 }],
+      splits: [{ envelopeId, amountOriginal: -500 }],
       isTransfer: true,
       transferAccountId: STOCKS_ACCOUNT_ID,
     });
 
-    const categoryNameById = new Map([[categoryId, 'Investing']]);
+    const envelopeNameBySeriesId = new Map([[envelopeId, 'Investing']]);
     const accountNameById = new Map([[STOCKS_ACCOUNT_ID, 'Stocks']]);
-    const csv = transactionsToCsv(await db.transactions.toArray(), categoryNameById, accountNameById);
+    const csv = transactionsToCsv(await db.transactions.toArray(), envelopeNameBySeriesId, accountNameById);
 
     const freshDb = new BudgetDB(`test-csv-import-${dbCounter++}`);
     await appendEvent(freshDb, 'account', STOCKS_ACCOUNT_ID, 'create', { id: STOCKS_ACCOUNT_ID, name: 'Stocks', type: 'stocks', currency: 'USD' });
+    await makeEnvelope(freshDb, 'Investing');
 
     const result = await importTransactionsFromCsv(freshDb, csv);
     expect(result.errors).toEqual([]);
@@ -114,26 +129,39 @@ describe('CSV export/import round-trip', () => {
 
   it('handles special characters (commas, quotes) in payee/notes through a full round-trip', async () => {
     await seedAccounts();
-    const categoryId = await makeCategory('Dining');
+    const envelopeId = await makeEnvelope(db, 'Dining');
     await createTransaction(db, {
       date: '2026-01-15',
       payee: 'Smith, Jones & Co.',
       notes: 'said "hello"\nsecond line',
       amountOriginal: -20,
       currency: 'USD',
-      splits: [{ categoryId, amountOriginal: -20 }],
+      splits: [{ envelopeId, amountOriginal: -20 }],
       isTransfer: false,
     });
 
-    const categoryNameById = new Map([[categoryId, 'Dining']]);
-    const csv = transactionsToCsv(await db.transactions.toArray(), categoryNameById, new Map());
+    const envelopeNameBySeriesId = new Map([[envelopeId, 'Dining']]);
+    const csv = transactionsToCsv(await db.transactions.toArray(), envelopeNameBySeriesId, new Map());
 
     const freshDb = new BudgetDB(`test-csv-import-${dbCounter++}`);
+    await makeEnvelope(freshDb, 'Dining');
     const result = await importTransactionsFromCsv(freshDb, csv);
     expect(result.imported).toBe(1);
     const [imported] = await freshDb.transactions.toArray();
     expect(imported.payee).toBe('Smith, Jones & Co.');
     expect(imported.notes).toBe('said "hello"\nsecond line');
+  });
+
+  it('falls back to the Uncategorized envelope when the name has no match in the target db', async () => {
+    const csv = [
+      'id,date,payee,notes,currency,amountOriginal,envelopeName,splitAmountOriginal,isTransfer,transferAccountName',
+      'x-1,2026-01-01,Store,,USD,-10,Some Unknown Envelope,-10,false,',
+    ].join('\n');
+
+    const freshDb = new BudgetDB(`test-csv-import-${dbCounter++}`);
+    const result = await importTransactionsFromCsv(freshDb, csv);
+    expect(result.errors).toEqual([]);
+    expect(result.imported).toBe(1);
   });
 });
 
@@ -146,7 +174,7 @@ describe('importTransactionsFromCsv error handling', () => {
 
   it('skips a malformed row but still imports the valid ones', async () => {
     const csv = [
-      'id,date,payee,notes,currency,amountOriginal,categoryName,splitAmountOriginal,isTransfer,transferAccountName',
+      'id,date,payee,notes,currency,amountOriginal,envelopeName,splitAmountOriginal,isTransfer,transferAccountName',
       'good-1,2026-01-01,Store,,USD,-10,Groceries,-10,false,',
       'bad-1,,BrokenRow,,USD,not-a-number,Groceries,not-a-number,false,',
     ].join('\n');

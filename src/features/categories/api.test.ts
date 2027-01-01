@@ -3,7 +3,6 @@ import { BudgetDB } from '../../core/db/schema';
 import {
   createCategory,
   findCategoryByName,
-  getOrCreateCategory,
   moveCategoryInOrder,
   renameCategory,
   updateCategory,
@@ -19,16 +18,16 @@ import type { Envelope } from '../envelopes/types';
 import type { Transaction } from '../transactions/types';
 import type { RecurringRule } from '../recurring/types';
 
-function envelope(categoryId: string): Envelope {
-  return { id: crypto.randomUUID(), categoryId, period: '2026-01', budgeted: 100 };
+function envelope(categoryId: string, seriesId: string = crypto.randomUUID()): Envelope {
+  return { id: seriesId, seriesId, name: 'Envelope', categoryId, period: '2026-01', budgeted: 100 };
 }
 
-function transaction(categoryId: string): Transaction {
+function transaction(envelopeId: string): Transaction {
   return {
     id: crypto.randomUUID(),
     accountId: 'account-1',
     date: '2026-01-15',
-    splits: [{ categoryId, amountOriginal: -10, amountUsd: -10 }],
+    splits: [{ envelopeId, amountOriginal: -10, amountUsd: -10 }],
     amountOriginal: -10,
     currency: 'USD',
     amountUsd: -10,
@@ -38,11 +37,11 @@ function transaction(categoryId: string): Transaction {
   };
 }
 
-function recurringRule(categoryId: string): RecurringRule {
+function recurringRule(envelopeId: string): RecurringRule {
   return {
     id: crypto.randomUUID(),
     accountId: 'account-1',
-    categoryId,
+    envelopeId,
     amountOriginal: -10,
     currency: 'USD',
     frequency: { unit: 'month', interval: 1 },
@@ -56,20 +55,6 @@ let dbCounter = 0;
 
 beforeEach(() => {
   db = new BudgetDB(`test-categories-${dbCounter++}`);
-});
-
-describe('getOrCreateCategory', () => {
-  it('creates a new category when no match exists', async () => {
-    const id = await getOrCreateCategory(db, 'Groceries');
-    expect((await db.categories.get(id))?.name).toBe('Groceries');
-  });
-
-  it('reuses an existing category case-insensitively', async () => {
-    const id = await createCategory(db, 'Groceries');
-    const resolved = await getOrCreateCategory(db, 'groceries');
-    expect(resolved).toBe(id);
-    expect(await db.categories.count()).toBe(1);
-  });
 });
 
 describe('renameCategory', () => {
@@ -168,12 +153,14 @@ describe('categoryUsage', () => {
     });
   });
 
-  it('counts a category referenced by a transaction split', () => {
-    expect(categoryUsage([], [], [transaction('cat-1')], []).get('cat-1')?.transactionCount).toBe(1);
+  it('counts a category referenced by a transaction split, resolved through its envelope', () => {
+    const env = envelope('cat-1');
+    expect(categoryUsage([], [env], [transaction(env.seriesId)], []).get('cat-1')?.transactionCount).toBe(1);
   });
 
-  it('counts a category referenced by a recurring rule', () => {
-    expect(categoryUsage([], [], [], [recurringRule('cat-1')]).get('cat-1')?.recurringRuleCount).toBe(1);
+  it('counts a category referenced by a recurring rule, resolved through its envelope', () => {
+    const env = envelope('cat-1');
+    expect(categoryUsage([], [env], [], [recurringRule(env.seriesId)]).get('cat-1')?.recurringRuleCount).toBe(1);
   });
 
   it('counts a category that is another category\'s parent as having one child', () => {

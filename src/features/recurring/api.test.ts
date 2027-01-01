@@ -11,18 +11,27 @@ beforeEach(() => {
   db = new BudgetDB(`test-recurring-${dbCounter++}`);
 });
 
-async function makeCategory(name: string): Promise<string> {
-  const id = crypto.randomUUID();
-  await appendEvent(db, 'category', id, 'create', { id, name });
-  return id;
+async function makeEnvelope(name: string): Promise<string> {
+  const categoryId = crypto.randomUUID();
+  await appendEvent(db, 'category', categoryId, 'create', { id: categoryId, name });
+  const envelopeId = crypto.randomUUID();
+  await appendEvent(db, 'envelope', envelopeId, 'create', {
+    id: envelopeId,
+    seriesId: envelopeId,
+    name,
+    categoryId,
+    period: '2026-01',
+    budgeted: 0,
+  });
+  return envelopeId;
 }
 
 describe('postDueRecurringRules', () => {
   it('posts a due occurrence flagged needsConfirmation, and advances nextDueDate', async () => {
-    const categoryId = await makeCategory('Subscriptions');
+    const envelopeId = await makeEnvelope('Subscriptions');
     await upsertRecurringRule(db, undefined, {
       payee: 'Netflix',
-      categoryId,
+      envelopeId,
       amountOriginal: -15.99,
       currency: 'USD',
       frequency: { unit: 'month', interval: 1 },
@@ -47,9 +56,9 @@ describe('postDueRecurringRules', () => {
   });
 
   it('does not post anything before the due date, and is idempotent on repeated calls', async () => {
-    const categoryId = await makeCategory('Rent');
+    const envelopeId = await makeEnvelope('Rent');
     await upsertRecurringRule(db, undefined, {
-      categoryId,
+      envelopeId,
       amountOriginal: -2000,
       currency: 'USD',
       frequency: { unit: 'month', interval: 1 },
@@ -64,9 +73,9 @@ describe('postDueRecurringRules', () => {
   });
 
   it('catches up multiple missed months in one pass if the app was not opened for a while', async () => {
-    const categoryId = await makeCategory('Gym');
+    const envelopeId = await makeEnvelope('Gym');
     await upsertRecurringRule(db, undefined, {
-      categoryId,
+      envelopeId,
       amountOriginal: -40,
       currency: 'USD',
       frequency: { unit: 'month', interval: 1 },
@@ -81,10 +90,10 @@ describe('postDueRecurringRules', () => {
   });
 
   it('does not double-post when called concurrently (e.g. two open tabs, or React StrictMode double-invoking effects)', async () => {
-    const categoryId = await makeCategory('Subscriptions');
+    const envelopeId = await makeEnvelope('Subscriptions');
     await upsertRecurringRule(db, undefined, {
       payee: 'Netflix',
-      categoryId,
+      envelopeId,
       amountOriginal: -15.99,
       currency: 'USD',
       frequency: { unit: 'month', interval: 1 },
@@ -102,9 +111,9 @@ describe('postDueRecurringRules', () => {
   });
 
   it('posts a recurring transfer rule as a transfer transaction', async () => {
-    const categoryId = await makeCategory('Investing');
+    const envelopeId = await makeEnvelope('Investing');
     await upsertRecurringRule(db, undefined, {
-      categoryId,
+      envelopeId,
       amountOriginal: -500,
       currency: 'USD',
       frequency: { unit: 'month', interval: 1 },
@@ -121,9 +130,9 @@ describe('postDueRecurringRules', () => {
   });
 
   it('skips inactive rules', async () => {
-    const categoryId = await makeCategory('Cancelled');
+    const envelopeId = await makeEnvelope('Cancelled');
     await upsertRecurringRule(db, undefined, {
-      categoryId,
+      envelopeId,
       amountOriginal: -10,
       currency: 'USD',
       frequency: { unit: 'month', interval: 1 },
@@ -137,9 +146,9 @@ describe('postDueRecurringRules', () => {
 
 describe('confirmTransaction', () => {
   it('clears needsConfirmation without touching other fields', async () => {
-    const categoryId = await makeCategory('Subscriptions');
+    const envelopeId = await makeEnvelope('Subscriptions');
     await upsertRecurringRule(db, undefined, {
-      categoryId,
+      envelopeId,
       amountOriginal: -9.99,
       currency: 'USD',
       frequency: { unit: 'month', interval: 1 },

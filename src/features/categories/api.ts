@@ -14,10 +14,11 @@ export async function createCategory(db: BudgetDB, name: string): Promise<string
 
 /**
  * Called once at app startup (see App.tsx) — mirrors ensureSeedAccounts. Every device
- * always has at least one category to fall back to: TransactionForm already resolves
- * a left-blank category split to "Uncategorized" by name, and EnvelopeForm's "pick an
- * existing category" dropdown has somewhere to start from fresh, rather than landing
- * on "no categories yet" the very first time the app is ever opened.
+ * always has at least one category (and, via ensureUncategorizedEnvelope, one
+ * envelope) to fall back to: a left-blank envelope picker resolves to "Uncategorized"
+ * by name, and EnvelopeForm's "pick an existing category" dropdown has somewhere to
+ * start from fresh, rather than landing on "no categories yet" the very first time
+ * the app is ever opened.
  */
 export async function ensureUncategorizedCategory(db: BudgetDB): Promise<void> {
   const existing = await db.categories.get(UNCATEGORIZED_CATEGORY_ID);
@@ -32,14 +33,6 @@ export async function findCategoryByName(db: BudgetDB, name: string) {
   const normalized = name.trim().toLowerCase();
   const all = await db.categories.toArray();
   return all.find((c) => c.name.trim().toLowerCase() === normalized);
-}
-
-/** Looks up a category by exact name (case-insensitive), creating it if it doesn't exist yet. */
-export async function getOrCreateCategory(db: BudgetDB, name: string): Promise<string> {
-  const trimmed = name.trim();
-  const existing = await findCategoryByName(db, trimmed);
-  if (existing) return existing.id;
-  return createCategory(db, trimmed);
 }
 
 /** Patches a category in place (same id) — merges `patch` onto the current record. */
@@ -75,12 +68,7 @@ export async function moveCategoryInOrder(
   await Promise.all(reordered.map((id, i) => updateCategory(db, id, { sortOrder: i })));
 }
 
-/**
- * Renames a category in place (same id, so every envelope/transaction/recurring rule
- * referencing it keeps working unchanged). Distinct from `getOrCreateCategory`, which
- * resolves a *name* to a category — reusing that for an edit-in-place would look up the
- * new name, fail to find it, and create a brand-new category instead of renaming.
- */
+/** Renames a category in place (same id, so every envelope referencing it keeps working unchanged). */
 export async function renameCategory(db: BudgetDB, categoryId: string, newName: string): Promise<void> {
   await updateCategory(db, categoryId, { name: newName.trim() });
 }
@@ -113,9 +101,21 @@ export function categoryUsage(
     entry[key] += 1;
     usage.set(categoryId, entry);
   }
+  // Transactions/recurring rules reference an envelope (by seriesId), not a category
+  // directly — resolve their category via whichever of the given envelopes share that
+  // series, same denormalization every other envelope-aware report uses.
+  const categoryIdBySeriesId = new Map(envelopes.map((e) => [e.seriesId, e.categoryId]));
   for (const e of envelopes) bump(e.categoryId, 'envelopeCount');
-  for (const tx of transactions) for (const s of tx.splits) bump(s.categoryId, 'transactionCount');
-  for (const r of recurringRules) bump(r.categoryId, 'recurringRuleCount');
+  for (const tx of transactions) {
+    for (const s of tx.splits) {
+      const categoryId = categoryIdBySeriesId.get(s.envelopeId);
+      if (categoryId) bump(categoryId, 'transactionCount');
+    }
+  }
+  for (const r of recurringRules) {
+    const categoryId = categoryIdBySeriesId.get(r.envelopeId);
+    if (categoryId) bump(categoryId, 'recurringRuleCount');
+  }
   for (const c of categories) if (c.parentCategoryId) bump(c.parentCategoryId, 'childCount');
   return usage;
 }

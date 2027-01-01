@@ -5,6 +5,17 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Changed:** Envelopes now have their own name, separate from their category —
+  a category is purely an organizational folder that can hold any number of named,
+  budgeted envelopes (e.g. "Home" holding both "Rent" and "Utilities" as separate
+  envelopes, each tracked and budgeted independently). "Add envelope" now has its own
+  required Name field above Category; a category with a single envelope still shows
+  as one plain row same as before, and a category with several (or with
+  sub-categories) expands to list every envelope inside it. Transactions and recurring
+  rules now pick an envelope directly (free text with suggestions, never auto-creating
+  — an unmatched or blank name falls back to Uncategorized), instead of a category.
+  The envelope detail page moved from `/envelopes/<category>` to
+  `/envelopes/<envelope>`.
 - **Changed:** "Add category" no longer has a "Group under" field — a new category is
   always created at the top level for now. Reparenting an existing category still
   works from "Manage categories" → Edit.

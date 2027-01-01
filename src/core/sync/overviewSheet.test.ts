@@ -24,7 +24,7 @@ describe('buildOverviewRows', () => {
     const data: OverviewData = {
       generatedAt: new Date('2026-01-01T00:00:00Z'),
       accounts: [{ name: 'Debit', type: 'debit', balance: '100.00' }],
-      transactions: [{ date: '2026-01-01', payee: 'Store', category: 'Groceries', amount: '-10.00', currency: 'USD', notes: '' }],
+      transactions: [{ date: '2026-01-01', payee: 'Store', envelope: 'Groceries', amount: '-10.00', currency: 'USD', notes: '' }],
     };
     const rows = buildOverviewRows(data);
     expect(rows[0][0]).toContain('generated');
@@ -36,12 +36,28 @@ describe('buildOverviewRows', () => {
 });
 
 describe('gatherOverviewData', () => {
-  it('computes the debit balance from transactions and includes a split category joined by comma', async () => {
+  it('computes the debit balance from transactions and includes a split envelope joined by comma', async () => {
     await appendEvent(db, 'account', DEBIT_ACCOUNT_ID, 'create', { id: DEBIT_ACCOUNT_ID, name: 'Debit', type: 'debit', currency: 'USD' });
     const catA = crypto.randomUUID();
-    const catB = crypto.randomUUID();
-    await appendEvent(db, 'category', catA, 'create', { id: catA, name: 'A' });
-    await appendEvent(db, 'category', catB, 'create', { id: catB, name: 'B' });
+    const envA = crypto.randomUUID();
+    const envB = crypto.randomUUID();
+    await appendEvent(db, 'category', catA, 'create', { id: catA, name: 'Cat' });
+    await appendEvent(db, 'envelope', envA, 'create', {
+      id: envA,
+      seriesId: envA,
+      name: 'A',
+      categoryId: catA,
+      period: '2026-01',
+      budgeted: 0,
+    });
+    await appendEvent(db, 'envelope', envB, 'create', {
+      id: envB,
+      seriesId: envB,
+      name: 'B',
+      categoryId: catA,
+      period: '2026-01',
+      budgeted: 0,
+    });
     const txId = crypto.randomUUID();
     await appendEvent(db, 'transaction', txId, 'create', {
       id: txId,
@@ -49,8 +65,8 @@ describe('gatherOverviewData', () => {
       date: '2026-01-01',
       payee: 'Store',
       splits: [
-        { categoryId: catA, amountOriginal: -7, amountUsd: -7 },
-        { categoryId: catB, amountOriginal: -3, amountUsd: -3 },
+        { envelopeId: envA, amountOriginal: -7, amountUsd: -7 },
+        { envelopeId: envB, amountOriginal: -3, amountUsd: -3 },
       ],
       amountOriginal: -10,
       currency: 'USD',
@@ -62,7 +78,7 @@ describe('gatherOverviewData', () => {
 
     const data = await gatherOverviewData(db);
     expect(data.accounts).toEqual([{ name: 'Debit', type: 'debit', balance: '-10.00' }]);
-    expect(data.transactions[0].category).toBe('A, B');
+    expect(data.transactions[0].envelope).toBe('A, B');
   });
 
   it('shows the latest balance snapshot for a non-debit account', async () => {

@@ -103,16 +103,20 @@ describe('computeSpendingTreemap', () => {
       ['cat-a', 'Groceries'],
       ['cat-b', 'Dining'],
     ]);
+    const categoryIdBySeriesId = new Map([
+      ['env-a', 'cat-a'],
+      ['env-b', 'cat-b'],
+    ]);
     const transactions: Transaction[] = [
       tx({
         date: '2026-01-01',
         amountUsd: -60,
-        splits: [{ categoryId: 'cat-a', amountOriginal: -60, amountUsd: -60 }],
+        splits: [{ envelopeId: 'env-a', amountOriginal: -60, amountUsd: -60 }],
       }),
       tx({
         date: '2026-01-02',
         amountUsd: -20,
-        splits: [{ categoryId: 'cat-b', amountOriginal: -20, amountUsd: -20 }],
+        splits: [{ envelopeId: 'env-b', amountOriginal: -20, amountUsd: -20 }],
       }),
       tx({ date: '2026-01-03', amountUsd: 2000, splits: [] }), // income, ignored
       tx({
@@ -120,11 +124,11 @@ describe('computeSpendingTreemap', () => {
         amountUsd: -500,
         isTransfer: true,
         transferAccountId: STOCKS_ACCOUNT_ID,
-        splits: [{ categoryId: 'cat-a', amountOriginal: -500, amountUsd: -500 }],
+        splits: [{ envelopeId: 'env-a', amountOriginal: -500, amountUsd: -500 }],
       }), // transfer, ignored even though it has a split
     ];
 
-    const result = computeSpendingTreemap(transactions, categoryNameById);
+    const result = computeSpendingTreemap(transactions, categoryNameById, categoryIdBySeriesId);
     expect(result).toEqual([
       { name: 'Groceries', value: 60 },
       { name: 'Dining', value: 20 },
@@ -157,16 +161,17 @@ describe('computeSpendingByTag', () => {
 describe('computeCategoryFlowSankey', () => {
   it('builds Income -> Debit -> category links', () => {
     const categoryNameById = new Map([['cat-a', 'Groceries']]);
+    const categoryIdBySeriesId = new Map([['env-a', 'cat-a']]);
     const transactions: Transaction[] = [
       tx({ date: '2026-01-01', amountUsd: 3000, splits: [] }),
       tx({
         date: '2026-01-02',
         amountUsd: -200,
-        splits: [{ categoryId: 'cat-a', amountOriginal: -200, amountUsd: -200 }],
+        splits: [{ envelopeId: 'env-a', amountOriginal: -200, amountUsd: -200 }],
       }),
     ];
 
-    const result = computeCategoryFlowSankey(transactions, categoryNameById, new Map());
+    const result = computeCategoryFlowSankey(transactions, categoryNameById, new Map(), categoryIdBySeriesId);
     expect(result.links).toContainEqual({ source: 'Income', target: 'Debit', value: 3000 });
     expect(result.links).toContainEqual({ source: 'Debit', target: 'Groceries', value: 200 });
     expect(result.nodes.map((n) => n.id).sort()).toEqual(['Debit', 'Groceries', 'Income'].sort());
@@ -176,15 +181,16 @@ describe('computeCategoryFlowSankey', () => {
     const categoryNameById = new Map(
       Array.from({ length: 7 }, (_, i) => [`cat-${i}`, `Category ${i}`] as const),
     );
+    const categoryIdBySeriesId = new Map(Array.from({ length: 7 }, (_, i) => [`env-${i}`, `cat-${i}`] as const));
     const transactions: Transaction[] = Array.from({ length: 7 }, (_, i) =>
       tx({
         date: '2026-01-01',
         amountUsd: -(100 - i), // descending so fold order is deterministic
-        splits: [{ categoryId: `cat-${i}`, amountOriginal: -(100 - i), amountUsd: -(100 - i) }],
+        splits: [{ envelopeId: `env-${i}`, amountOriginal: -(100 - i), amountUsd: -(100 - i) }],
       }),
     );
 
-    const result = computeCategoryFlowSankey(transactions, categoryNameById, new Map());
+    const result = computeCategoryFlowSankey(transactions, categoryNameById, new Map(), categoryIdBySeriesId);
     const targets = result.links.map((l) => l.target);
     expect(targets).toContain('Other');
     expect(targets.filter((t) => t !== 'Other' && t !== 'Debit').length).toBeLessThanOrEqual(5);
@@ -199,11 +205,11 @@ describe('computeCategoryFlowSankey', () => {
     ];
     const accountNameById = new Map([[STOCKS_ACCOUNT_ID, 'Stocks']]);
 
-    const result = computeCategoryFlowSankey(transactions, new Map(), accountNameById);
+    const result = computeCategoryFlowSankey(transactions, new Map(), accountNameById, new Map());
     expect(result.links).toEqual([{ source: 'Debit', target: 'Stocks', value: 700 }]);
   });
 
   it('returns no links when there is no data', () => {
-    expect(computeCategoryFlowSankey([], new Map(), new Map())).toEqual({ nodes: [], links: [] });
+    expect(computeCategoryFlowSankey([], new Map(), new Map(), new Map())).toEqual({ nodes: [], links: [] });
   });
 });

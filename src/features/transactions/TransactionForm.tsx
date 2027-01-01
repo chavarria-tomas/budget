@@ -2,12 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import { todayISO, currentPeriod } from '../../core/period';
-import { getOrCreateCategory } from '../categories/api';
-import { UNCATEGORIZED_CATEGORY_NAME } from '../categories/constants';
-import CategoryPicker from '../categories/CategoryPicker';
+import { listEnvelopeSeries } from '../envelopes/api';
+import { UNCATEGORIZED_ENVELOPE_SERIES_ID } from '../categories/constants';
+import EnvelopePicker from '../envelopes/EnvelopePicker';
 import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
 import { createTransaction, updateTransaction, type TransactionFormInput } from './api';
-import { suggestCategoryForPayee } from './suggestCategory';
+import { suggestEnvelopeForPayee } from './suggestCategory';
 import type { Transaction } from './types';
 
 const TRANSFER_TARGETS = [
@@ -17,7 +17,7 @@ const TRANSFER_TARGETS = [
 
 interface SplitRow {
   key: string;
-  categoryName: string;
+  envelopeName: string;
   amount: string;
 }
 
@@ -27,13 +27,18 @@ function centsEqual(a: number, b: number): boolean {
 
 interface TransactionFormProps {
   editing?: Transaction;
-  categoryNameById: Map<string, string>;
+  envelopeNameBySeriesId: Map<string, string>;
   onDone: () => void;
   /** New transactions pre-fill with this currency — the user's configured default. */
   defaultCurrency: string;
 }
 
-export default function TransactionForm({ editing, categoryNameById, onDone, defaultCurrency }: TransactionFormProps) {
+export default function TransactionForm({
+  editing,
+  envelopeNameBySeriesId,
+  onDone,
+  defaultCurrency,
+}: TransactionFormProps) {
   const [date, setDate] = useState(editing?.date ?? todayISO());
   const [payee, setPayee] = useState(editing?.payee ?? '');
   const [notes, setNotes] = useState(editing?.notes ?? '');
@@ -76,22 +81,18 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
     [thisPeriod],
     [],
   );
-  const priorityCategoryNames = [
-    ...new Set(
-      envelopesThisPeriod.map((e) => categoryNameById.get(e.categoryId)).filter((n): n is string => Boolean(n)),
-    ),
-  ].sort((a, b) => a.localeCompare(b));
+  const priorityNames = [...new Set(envelopesThisPeriod.map((e) => e.name))].sort((a, b) => a.localeCompare(b));
 
   const [splits, setSplits] = useState<SplitRow[]>(() => {
     if (editing && editing.splits.length > 0) {
       return editing.splits.map((s) => ({
         key: crypto.randomUUID(),
-        categoryName: categoryNameById.get(s.categoryId) ?? '',
+        envelopeName: envelopeNameBySeriesId.get(s.envelopeId) ?? '',
         amount: String(Math.abs(s.amountOriginal)),
       }));
     }
     return [
-      { key: crypto.randomUUID(), categoryName: '', amount: editing ? String(Math.abs(editing.amountOriginal)) : '' },
+      { key: crypto.randomUUID(), envelopeName: '', amount: editing ? String(Math.abs(editing.amountOriginal)) : '' },
     ];
   });
   // Auto-sync the single split's amount to the total while there's only one row —
@@ -111,7 +112,7 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
 
   function addSplit() {
     setAutoSync(false);
-    setSplits([...splits, { key: crypto.randomUUID(), categoryName: '', amount: '0' }]);
+    setSplits([...splits, { key: crypto.randomUUID(), envelopeName: '', amount: '0' }]);
   }
 
   function removeSplit(index: number) {
@@ -121,10 +122,10 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
   // Suggest a category from the last time this payee was used — only when there's a
   // single, still-empty split, so it never clobbers something the user already picked.
   function handlePayeeBlur() {
-    if (editing || splits.length !== 1 || splits[0].categoryName.trim()) return;
-    const categoryId = suggestCategoryForPayee(allTransactions ?? [], payee);
-    const categoryName = categoryId ? categoryNameById.get(categoryId) : undefined;
-    if (categoryName) setSplits([{ ...splits[0], categoryName }]);
+    if (editing || splits.length !== 1 || splits[0].envelopeName.trim()) return;
+    const envelopeId = suggestEnvelopeForPayee(allTransactions ?? [], payee);
+    const envelopeName = envelopeId ? envelopeNameBySeriesId.get(envelopeId) : undefined;
+    if (envelopeName) setSplits([{ ...splits[0], envelopeName }]);
   }
 
   const splitTotal = splits.reduce((sum, s) => sum + Math.abs(Number(s.amount) || 0), 0);
@@ -149,12 +150,18 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
       return;
     }
 
-    const resolvedSplits = await Promise.all(
-      splits.map(async (s) => ({
-        categoryId: await getOrCreateCategory(db, s.categoryName.trim() || UNCATEGORIZED_CATEGORY_NAME),
+    const series = await listEnvelopeSeries(db);
+    const resolvedSplits = splits.map((s) => {
+      const trimmedName = s.envelopeName.trim();
+      const envelopeId = trimmedName
+        ? (series.find((e) => e.name.toLowerCase() === trimmedName.toLowerCase())?.seriesId ??
+          UNCATEGORIZED_ENVELOPE_SERIES_ID)
+        : UNCATEGORIZED_ENVELOPE_SERIES_ID;
+      return {
+        envelopeId,
         amountOriginal: splits.length === 1 ? amountOriginal : Math.abs(Number(s.amount)) * sign,
-      })),
-    );
+      };
+    });
 
     // Commit a not-yet-added tag still sitting in the draft field — pressing submit
     // without first pressing Enter/comma shouldn't silently drop it.
@@ -248,12 +255,12 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
       <div className="splits">
         {splits.map((split, i) => (
           <div className="field-row split-row" key={split.key}>
-            <label htmlFor={`tx-category-${i}`}>{i === 0 ? 'Category' : ''}</label>
-            <CategoryPicker
+            <label htmlFor={`tx-category-${i}`}>{i === 0 ? 'Envelope' : ''}</label>
+            <EnvelopePicker
               id={`tx-category-${i}`}
-              value={split.categoryName}
-              onChange={(name) => updateSplit(i, { categoryName: name })}
-              priorityNames={priorityCategoryNames}
+              value={split.envelopeName}
+              onChange={(name) => updateSplit(i, { envelopeName: name })}
+              priorityNames={priorityNames}
             />
             {splits.length > 1 && (
               <input

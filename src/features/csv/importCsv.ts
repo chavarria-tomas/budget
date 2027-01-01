@@ -1,6 +1,7 @@
 import { parseCsv } from './csvFormat';
 import type { BudgetDB } from '../../core/db/schema';
-import { getOrCreateCategory } from '../categories/api';
+import { listEnvelopeSeries } from '../envelopes/api';
+import { UNCATEGORIZED_ENVELOPE_SERIES_ID } from '../categories/constants';
 import { createTransaction, type TransactionSplitInput } from '../transactions/api';
 
 export interface ImportResult {
@@ -8,7 +9,7 @@ export interface ImportResult {
   errors: string[];
 }
 
-const REQUIRED_COLUMNS = ['id', 'date', 'amountOriginal', 'categoryName', 'splitAmountOriginal'];
+const REQUIRED_COLUMNS = ['id', 'date', 'amountOriginal', 'envelopeName', 'splitAmountOriginal'];
 
 /**
  * Imports transactionsToCsv's own format back in. Always creates NEW transactions
@@ -28,7 +29,7 @@ export async function importTransactionsFromCsv(db: BudgetDB, csvText: string): 
   const notesCol = col('notes');
   const currencyCol = col('currency');
   const amountCol = col('amountOriginal');
-  const categoryCol = col('categoryName');
+  const envelopeCol = col('envelopeName');
   const splitAmountCol = col('splitAmountOriginal');
   const isTransferCol = col('isTransfer');
   const transferAccountCol = col('transferAccountName');
@@ -40,6 +41,12 @@ export async function importTransactionsFromCsv(db: BudgetDB, csvText: string): 
 
   const accounts = await db.accounts.toArray();
   const accountIdByName = new Map(accounts.map((a) => [a.name, a.id]));
+  // Matches by name against existing envelopes only — never creates one, same policy
+  // as the envelope picker in TransactionForm/RecurringForm. No match falls back to
+  // the guaranteed Uncategorized envelope rather than failing the row.
+  const envelopeSeriesIdByName = new Map(
+    (await listEnvelopeSeries(db)).map((e) => [e.name.trim().toLowerCase(), e.seriesId]),
+  );
 
   const groups = new Map<string, string[][]>();
   for (const row of dataRows) {
@@ -60,12 +67,12 @@ export async function importTransactionsFromCsv(db: BudgetDB, csvText: string): 
 
       const splits: TransactionSplitInput[] = [];
       for (const row of groupRows) {
-        const categoryName = row[categoryCol]?.trim();
+        const envelopeName = row[envelopeCol]?.trim();
         const splitAmount = Number(row[splitAmountCol]);
-        if (!categoryName) throw new Error('missing category');
+        if (!envelopeName) throw new Error('missing envelope');
         if (!Number.isFinite(splitAmount)) throw new Error('invalid split amount');
-        const categoryId = await getOrCreateCategory(db, categoryName);
-        splits.push({ categoryId, amountOriginal: splitAmount });
+        const envelopeId = envelopeSeriesIdByName.get(envelopeName.toLowerCase()) ?? UNCATEGORIZED_ENVELOPE_SERIES_ID;
+        splits.push({ envelopeId, amountOriginal: splitAmount });
       }
 
       const isTransfer = isTransferCol !== -1 && first[isTransferCol]?.toLowerCase() === 'true';

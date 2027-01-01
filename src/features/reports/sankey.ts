@@ -25,6 +25,7 @@ export function computeCategoryFlowSankey(
   transactions: Transaction[],
   categoryNameById: Map<string, string>,
   accountNameById: Map<string, string>,
+  categoryIdBySeriesId: Map<string, string>,
 ): SankeyData {
   let income = 0;
   const expenseByCategory = new Map<string, number>();
@@ -49,7 +50,9 @@ export function computeCategoryFlowSankey(
       for (const split of tx.splits) {
         const spend = -(split.amountUsd ?? 0);
         if (spend <= 0) continue;
-        expenseByCategory.set(split.categoryId, (expenseByCategory.get(split.categoryId) ?? 0) + spend);
+        const categoryId = categoryIdBySeriesId.get(split.envelopeId);
+        if (!categoryId) continue;
+        expenseByCategory.set(categoryId, (expenseByCategory.get(categoryId) ?? 0) + spend);
       }
     }
   }

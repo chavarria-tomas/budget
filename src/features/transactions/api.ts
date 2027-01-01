@@ -5,7 +5,7 @@ import { DEBIT_ACCOUNT_ID } from '../accounts/constants';
 import type { Transaction } from './types';
 
 export interface TransactionSplitInput {
-  categoryId: string;
+  envelopeId: string;
   amountOriginal: number;
 }
 
@@ -41,7 +41,7 @@ async function buildTransactionPayload(
     payee: input.payee?.trim() || undefined,
     notes: input.notes?.trim() || undefined,
     splits: input.splits.map((s) => ({
-      categoryId: s.categoryId,
+      envelopeId: s.envelopeId,
       amountOriginal: s.amountOriginal,
       amountUsd: status === 'resolved' && rate !== null ? s.amountOriginal * rate : null,
     })),

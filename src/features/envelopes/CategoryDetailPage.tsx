@@ -2,7 +2,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import { formatPeriodLabel } from '../../core/period';
-import { computeCategoryEnvelopes } from './rollover';
+import { computeSeriesEnvelopes } from './rollover';
 import type { Envelope } from './types';
 
 function money(n: number): string {
@@ -11,26 +11,31 @@ function money(n: number): string {
 }
 
 export default function CategoryDetailPage() {
-  const { categoryId } = useParams<{ categoryId: string }>();
+  const { seriesId } = useParams<{ seriesId: string }>();
 
-  const category = useLiveQuery(() => (categoryId ? db.categories.get(categoryId) : undefined), [categoryId]);
+  // seriesId isn't an indexed field — filtered in memory, same as every other
+  // non-indexed envelope lookup in this codebase.
   const envelopes = useLiveQuery(
-    () => (categoryId ? db.envelopes.where('categoryId').equals(categoryId).toArray() : Promise.resolve([] as Envelope[])),
-    [categoryId],
+    () => db.envelopes.toArray().then((all) => all.filter((e) => e.seriesId === seriesId)),
+    [seriesId],
     [] as Envelope[],
+  );
+  const category = useLiveQuery(
+    () => (envelopes[0] ? db.categories.get(envelopes[0].categoryId) : undefined),
+    [envelopes[0]?.categoryId],
   );
   const allTransactions = useLiveQuery(() => db.transactions.toArray(), [], []);
 
-  if (!categoryId) return null;
+  if (!seriesId) return null;
 
-  const history = computeCategoryEnvelopes(envelopes ?? [], allTransactions ?? []).sort((a, b) =>
+  const history = computeSeriesEnvelopes(envelopes, allTransactions ?? []).sort((a, b) =>
     b.envelope.period.localeCompare(a.envelope.period),
   );
 
   const matchingTransactions = (allTransactions ?? [])
     .flatMap((tx) =>
       tx.splits
-        .filter((s) => s.categoryId === categoryId)
+        .filter((s) => s.envelopeId === seriesId)
         .map((s) => ({ tx, split: s })),
     )
     .sort((a, b) => b.tx.date.localeCompare(a.tx.date));
@@ -40,7 +45,8 @@ export default function CategoryDetailPage() {
       <p>
         <Link to="/envelopes">← Back to envelopes</Link>
       </p>
-      <h1>{category?.name ?? 'Category'}</h1>
+      <h1>{envelopes[0]?.name ?? 'Envelope'}</h1>
+      {category && <p className="hint">in {category.name}</p>}
 
       <h2>Budget history</h2>
       {history.length === 0 ? (
@@ -72,7 +78,7 @@ export default function CategoryDetailPage() {
 
       <h2>Transactions</h2>
       {matchingTransactions.length === 0 ? (
-        <p>No transactions in this category yet.</p>
+        <p>No transactions in this envelope yet.</p>
       ) : (
         <table className="transaction-table">
           <thead>
@@ -84,7 +90,7 @@ export default function CategoryDetailPage() {
           </thead>
           <tbody>
             {matchingTransactions.map(({ tx, split }) => (
-              <tr key={`${tx.id}-${split.categoryId}`}>
+              <tr key={`${tx.id}-${split.envelopeId}`}>
                 <td>{tx.date}</td>
                 <td>{tx.payee || '—'}</td>
                 <td className={split.amountOriginal < 0 ? 'amount-negative' : 'amount-positive'}>

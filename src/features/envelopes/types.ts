@@ -4,6 +4,15 @@
 // changed; deriving them keeps editing history simple and always consistent.
 export interface Envelope {
   id: string;
+  // Stable across periods/copies, unlike `id` — equals `id` when a series is first
+  // created, then carried forward unchanged by copyEnvelopesToPeriod and by editing.
+  // This is what rollover chaining and transaction attribution key on, since a
+  // category can hold 0-N envelopes and `categoryId` alone no longer identifies one.
+  seriesId: string;
+  // Free text, independent of the category's name — a category is purely an
+  // organizational folder and can hold many named envelopes (e.g. "Home" containing
+  // both "Rent" and "Utilities").
+  name: string;
   categoryId: string;
   period: string; // 'YYYY-MM'
   budgeted: number; // USD-converted — this is what rollover math/comparisons use, always

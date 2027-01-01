@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { db } from '../../core/db';
 import { todayISO } from '../../core/period';
-import CategoryPicker from '../categories/CategoryPicker';
-import { getOrCreateCategory } from '../categories/api';
+import EnvelopePicker from '../envelopes/EnvelopePicker';
+import { listEnvelopeSeries } from '../envelopes/api';
+import { UNCATEGORIZED_ENVELOPE_SERIES_ID } from '../categories/constants';
 import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
 import { upsertRecurringRule } from './api';
 import type { RecurringRule } from './types';
@@ -15,14 +16,14 @@ const TRANSFER_TARGETS = [
 
 interface RecurringFormProps {
   editing?: RecurringRule;
-  editingCategoryName?: string;
+  editingEnvelopeName?: string;
   onDone: () => void;
   defaultCurrency: string;
 }
 
-export default function RecurringForm({ editing, editingCategoryName, onDone, defaultCurrency }: RecurringFormProps) {
+export default function RecurringForm({ editing, editingEnvelopeName, onDone, defaultCurrency }: RecurringFormProps) {
   const [payee, setPayee] = useState(editing?.payee ?? '');
-  const [categoryName, setCategoryName] = useState(editingCategoryName ?? '');
+  const [envelopeName, setEnvelopeName] = useState(editingEnvelopeName ?? '');
   const [amount, setAmount] = useState(editing ? String(editing.amountOriginal) : '');
   const [currency, setCurrency] = useState(editing?.currency ?? defaultCurrency);
   const [interval, setInterval] = useState(String(editing?.frequency.interval ?? 1));
@@ -51,15 +52,15 @@ export default function RecurringForm({ editing, editingCategoryName, onDone, de
       setError('Enter a positive whole-number interval.');
       return;
     }
-    if (!categoryName.trim()) {
-      setError('Pick or create a category.');
-      return;
-    }
-
-    const categoryId = await getOrCreateCategory(db, categoryName);
+    const trimmedName = envelopeName.trim();
+    const series = await listEnvelopeSeries(db);
+    const envelopeId = trimmedName
+      ? (series.find((e) => e.name.toLowerCase() === trimmedName.toLowerCase())?.seriesId ??
+        UNCATEGORIZED_ENVELOPE_SERIES_ID)
+      : UNCATEGORIZED_ENVELOPE_SERIES_ID;
     await upsertRecurringRule(db, editing?.id, {
       payee: payee || undefined,
-      categoryId,
+      envelopeId,
       amountOriginal,
       currency: currency.trim().toUpperCase() || defaultCurrency,
       frequency: { unit, interval: intervalNum },
@@ -79,8 +80,8 @@ export default function RecurringForm({ editing, editingCategoryName, onDone, de
       </div>
 
       <div className="field-row">
-        <label htmlFor="rec-category">Category</label>
-        <CategoryPicker id="rec-category" value={categoryName} onChange={setCategoryName} />
+        <label htmlFor="rec-category">Envelope</label>
+        <EnvelopePicker id="rec-category" value={envelopeName} onChange={setEnvelopeName} />
       </div>
 
       <div className="field-row">
