@@ -1,13 +1,12 @@
 import type { Envelope } from '../envelopes/types';
 import type { Transaction } from '../transactions/types';
-import { computeAllEnvelopes } from '../envelopes/rollover';
 
 export interface BudgetVsActualRow {
   name: string;
   budgeted: number;
   spent: number;
   // Index signature only so this satisfies @nivo/bar's BarDatum constraint as-is — the
-  // three named fields above are the only ones ever actually read or written.
+  // three named fields above are the only ever actually read or written.
   [key: string]: string | number;
 }
 
@@ -18,22 +17,34 @@ const MAX_ROWS = 8;
 /**
  * Budgeted vs. actual per envelope series, summed over whatever envelope rows the
  * caller passes in (already period-filtered — e.g. this month's rows, or every row in
- * a year). `allTransactions` is deliberately NOT pre-filtered: computeAllEnvelopes
- * resolves each row's own spend from its own `period` internally, so narrowing the
- * transaction list here would just make spend look artificially low for any period
- * outside the caller's filter.
+ * a year). `spent` here is deliberately GROSS outflow only (same as every other
+ * spending report — computeSpendingTreemap, computeSpendingByPayee, etc.) rather than
+ * the net-of-refunds figure envelope rollover tracking uses elsewhere (EnvelopeList,
+ * the Overview burn-down): a "money in" transaction assigned to an envelope (e.g. a
+ * paycheck, or a refund) correctly reduces how much budget that envelope has left to
+ * spend, but it isn't itself spending, so it has no business showing as negative
+ * spend in a chart titled "Spending vs budget".
  */
 export function computeSpendingVsBudget(envelopesInRange: Envelope[], allTransactions: Transaction[]): BudgetVsActualRow[] {
-  const computed = computeAllEnvelopes(envelopesInRange, allTransactions);
   const totals = new Map<string, BudgetVsActualRow>();
-  for (const c of computed.values()) {
-    const seriesId = c.envelope.seriesId ?? c.envelope.id;
+  const periodsBySeries = new Map<string, Set<string>>();
+  for (const envelope of envelopesInRange) {
+    const seriesId = envelope.seriesId ?? envelope.id;
     const existing = totals.get(seriesId);
-    if (existing) {
-      existing.budgeted += c.envelope.budgeted;
-      existing.spent += c.spent;
-    } else {
-      totals.set(seriesId, { name: c.envelope.name, budgeted: c.envelope.budgeted, spent: c.spent });
+    if (existing) existing.budgeted += envelope.budgeted;
+    else totals.set(seriesId, { name: envelope.name, budgeted: envelope.budgeted, spent: 0 });
+    const periods = periodsBySeries.get(seriesId) ?? new Set<string>();
+    periods.add(envelope.period);
+    periodsBySeries.set(seriesId, periods);
+  }
+
+  for (const tx of allTransactions) {
+    if (tx.isTransfer) continue;
+    const period = tx.date.slice(0, 7);
+    for (const split of tx.splits) {
+      const row = totals.get(split.envelopeId);
+      if (!row || !periodsBySeries.get(split.envelopeId)?.has(period)) continue;
+      row.spent += Math.max(0, -(split.amountUsd ?? 0));
     }
   }
 

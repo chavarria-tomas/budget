@@ -5,6 +5,11 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Fixed:** The "Spending vs budget" report let a "money in" transaction (a refund
+  or paycheck) assigned to an envelope reduce or negate that envelope's spend — spend
+  there is now gross outflow only, matching every other spending report, since money
+  in affects how much budget is left, not how much was spent.
+
 - **Fixed:** The burn-down on Overview falsely flagged "Trending over budget" from
   any nonzero spend at all on day one of the month/year, even well under the even
   daily pace — it was comparing that day's spend against the ideal line's

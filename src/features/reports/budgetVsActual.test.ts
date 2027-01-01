@@ -50,6 +50,20 @@ describe('computeSpendingVsBudget', () => {
     expect(result).toEqual([{ name: 'Groceries', budgeted: 500, spent: 400 }]);
   });
 
+  it('does not let a "money in" split reduce or negate spend', () => {
+    // Reported bug: a paycheck or refund (positive amountUsd) assigned to an envelope
+    // netted against that envelope's expenses, producing negative "spend" in this
+    // chart — money in isn't spending, gross or otherwise.
+    const envelopes = [envelope('series-groceries', 'Groceries', '2026-01', 500)];
+    const transactions = [
+      expense('2026-01', -100, 'series-groceries'),
+      expense('2026-01', 1000, 'series-groceries'), // money in, e.g. a refund or paycheck
+    ];
+
+    const result = computeSpendingVsBudget(envelopes, transactions);
+    expect(result).toEqual([{ name: 'Groceries', budgeted: 500, spent: 100 }]);
+  });
+
   it('folds everything past the top 8 rows (by spend) into "Other"', () => {
     const envelopes = Array.from({ length: 10 }, (_, i) => envelope(`series-${i}`, `Envelope ${i}`, '2026-01', 100));
     const transactions = envelopes.map((e, i) => expense('2026-01', -(100 - i), e.seriesId));
