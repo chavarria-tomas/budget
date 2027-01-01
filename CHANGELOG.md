@@ -5,6 +5,10 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Added:** An expanded category now shows an "Add envelope to {category}" row at
+  the bottom of its envelope list, pre-selecting that category in the form instead
+  of needing to pick it from the dropdown.
+
 - **Fixed:** The envelope field's typeahead on a transaction now actually shows
   suggestions on mobile. It used to rely on a native `<datalist>`, which iOS Safari
   barely renders at all — a custom dropdown replaces it and works the same on every

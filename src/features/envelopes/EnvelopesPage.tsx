@@ -21,6 +21,10 @@ export default function EnvelopesPage() {
   const [period, setPeriod] = useState(currentPeriod());
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Envelope | undefined>(undefined);
+  // Set when "Add envelope" is clicked from within a specific category's expanded
+  // list, so EnvelopeForm's category dropdown starts pre-selected to it instead of
+  // blank.
+  const [addingCategoryId, setAddingCategoryId] = useState<string | undefined>(undefined);
   const [editingCategory, setEditingCategory] = useState<Category | undefined>(undefined);
   const [showCategoryCreate, setShowCategoryCreate] = useState(false);
   const [editingGoal, setEditingGoal] = useState(false);
@@ -89,11 +93,18 @@ export default function EnvelopesPage() {
 
   function handleEdit(envelope: Envelope) {
     setEditing(envelope);
+    setAddingCategoryId(undefined);
+    setShowForm(true);
+  }
+
+  function handleAddEnvelope(category?: Category) {
+    setAddingCategoryId(category?.id);
     setShowForm(true);
   }
 
   function handleDone() {
     setEditing(undefined);
+    setAddingCategoryId(undefined);
     setShowForm(false);
   }
 
@@ -117,6 +128,7 @@ export default function EnvelopesPage() {
       allEnvelopes={allEnvelopes ?? []}
       yearlyGoalAmount={yearlyGoal?.targetAmountUsd ?? undefined}
       defaultCurrency={defaultCurrency ?? 'USD'}
+      initialCategoryId={addingCategoryId}
       onDone={handleDone}
     />
   ) : null;
@@ -231,6 +243,7 @@ export default function EnvelopesPage() {
         onEditCategory={handleEditCategory}
         editingCategoryId={editingCategory?.id}
         categoryEditForm={editingCategory ? categoryEditForm : undefined}
+        onAddEnvelope={handleAddEnvelope}
       />
 
       {!editing &&
@@ -238,7 +251,7 @@ export default function EnvelopesPage() {
           envelopeForm
         ) : (
           <div className="button-row">
-            <button type="button" onClick={() => setShowForm(true)}>
+            <button type="button" onClick={() => handleAddEnvelope()}>
               Add envelope
             </button>
             {!editingCategory && !showCategoryCreate && (

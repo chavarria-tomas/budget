@@ -40,6 +40,8 @@ interface EnvelopeListProps {
   /** The category currently being edited — its edit form renders inline in place of that category's heading. */
   editingCategoryId?: string;
   categoryEditForm?: ReactNode;
+  /** Shows an "Add envelope" row at the bottom of a category's expanded envelope list. */
+  onAddEnvelope?: (category: Category) => void;
 }
 
 function money(n: number): string {
@@ -58,6 +60,7 @@ export default function EnvelopeList({
   editForm,
   editingCategoryId,
   categoryEditForm,
+  onAddEnvelope,
 }: EnvelopeListProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
   // Collapsed by default — a category with several envelopes shows just its rolled-up
@@ -360,6 +363,11 @@ export default function EnvelopeList({
             {envelopes.map((c) => (
               <div key={c.envelope.id}>{renderRow(c)}</div>
             ))}
+            {!readOnly && onAddEnvelope && (
+              <button type="button" className="secondary-link" onClick={() => onAddEnvelope(category)}>
+                + Add envelope to {category.name}
+              </button>
+            )}
           </div>
         )}
       </div>

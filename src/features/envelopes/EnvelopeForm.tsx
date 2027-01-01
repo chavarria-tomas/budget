@@ -15,6 +15,8 @@ interface EnvelopeFormProps {
   allEnvelopes: Envelope[];
   yearlyGoalAmount?: number;
   defaultCurrency: string;
+  /** Pre-selects the category dropdown (e.g. "Add envelope" clicked from within a specific category) — still changeable, and ignored when editing. */
+  initialCategoryId?: string;
   onDone: () => void;
 }
 
@@ -25,6 +27,7 @@ export default function EnvelopeForm({
   allEnvelopes,
   yearlyGoalAmount,
   defaultCurrency,
+  initialCategoryId,
   onDone,
 }: EnvelopeFormProps) {
   // Free text, independent of the category's name — unlike Category, this stays
@@ -32,7 +35,7 @@ export default function EnvelopeForm({
   const [name, setName] = useState(editing?.name ?? '');
   // A category is a separate, deliberately-created thing (see CategoryForm) — this
   // form only ever picks one of the existing ones, never creates or renames.
-  const [categoryId, setCategoryId] = useState(editing?.categoryId ?? '');
+  const [categoryId, setCategoryId] = useState(editing?.categoryId ?? initialCategoryId ?? '');
   const sortedCategories = categories.slice().sort((a, b) => a.name.localeCompare(b.name));
   const [budgeted, setBudgeted] = useState(
     editing ? String(editing.budgetedOriginal ?? editing.budgeted) : '',
