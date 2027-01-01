@@ -1,5 +1,5 @@
 import { todayISO } from '../../core/period';
-import { yearsBetween } from './dateMath';
+import { yearsBetween, addYears } from './dateMath';
 import type { Scenario } from './scenarios/types';
 
 // Deterministic PRNG (mulberry32) rather than Math.random — keeps the Monte Carlo
@@ -38,14 +38,16 @@ function runPath(
   wholeYears: number,
   fractionalYear: number,
   nextReturn: () => number,
-): { endingBalance: number; depleted: boolean } {
+): { endingBalance: number; depleted: boolean; depletedAtYear: number | null } {
   let balance = currentPortfolio;
   let depleted = false;
+  let depletedAtYear: number | null = null;
   for (let year = 0; year < wholeYears; year++) {
     balance = balance * (1 + nextReturn()) - annualBurnRate;
     if (balance <= 0) {
       balance = 0;
       depleted = true;
+      depletedAtYear = year + 1;
       break;
     }
   }
@@ -54,9 +56,10 @@ function runPath(
     if (balance <= 0) {
       balance = 0;
       depleted = true;
+      depletedAtYear = wholeYears + fractionalYear;
     }
   }
-  return { endingBalance: balance, depleted };
+  return { endingBalance: balance, depleted, depletedAtYear };
 }
 
 export interface LongevityResult {
@@ -69,6 +72,10 @@ export interface LongevityResult {
   medianEndingBalance: number;
   /** Annual burn rate as a fraction of the current portfolio — the single biggest lever on successProbability over long horizons. 0 when there's no portfolio to draw against. */
   withdrawalRate: number;
+  /** Average number of years-from-now among the simulated paths that ran dry before the end date. null when none failed (including a 100% success run). */
+  averageFailureYear: number | null;
+  /** averageFailureYear expressed as a calendar date. null when none failed. */
+  averageFailureDate: string | null;
 }
 
 const DEFAULT_TRIALS = 1000;
@@ -96,12 +103,18 @@ export function computeLongevityProjection(
   const withdrawalRate = currentPortfolio > 0 ? annualBurnRate / currentPortfolio : 0;
 
   if (yearsRemaining === 0 || currentPortfolio <= 0) {
+    // currentPortfolio <= 0 is already-depleted (day-zero failure); yearsRemaining ===
+    // 0 with money left is a trivial, already-arrived success — neither runs a
+    // simulation, so there's no spread of failure years to average.
+    const alreadyDepleted = currentPortfolio <= 0;
     return {
       yearsRemaining,
       deterministicEndingBalance: currentPortfolio,
-      successProbability: currentPortfolio > 0 ? 1 : 0,
+      successProbability: alreadyDepleted ? 0 : 1,
       medianEndingBalance: currentPortfolio,
       withdrawalRate,
+      averageFailureYear: alreadyDepleted ? 0 : null,
+      averageFailureDate: alreadyDepleted ? asOfDate : null,
     };
   }
 
@@ -115,13 +128,22 @@ export function computeLongevityProjection(
 
   let successes = 0;
   const endingBalances: number[] = [];
+  const failureYears: number[] = [];
   for (let trial = 0; trial < trials; trial++) {
-    const { endingBalance, depleted } = runPath(currentPortfolio, annualBurnRate, wholeYears, fractionalYear, () =>
-      randomNormal(randomFn, assumedAnnualReturn, returnVolatility),
+    const { endingBalance, depleted, depletedAtYear } = runPath(
+      currentPortfolio,
+      annualBurnRate,
+      wholeYears,
+      fractionalYear,
+      () => randomNormal(randomFn, assumedAnnualReturn, returnVolatility),
     );
     if (!depleted) successes++;
+    else if (depletedAtYear !== null) failureYears.push(depletedAtYear);
     endingBalances.push(endingBalance);
   }
+
+  const averageFailureYear =
+    failureYears.length > 0 ? failureYears.reduce((sum, y) => sum + y, 0) / failureYears.length : null;
 
   return {
     yearsRemaining,
@@ -129,12 +151,18 @@ export function computeLongevityProjection(
     successProbability: successes / trials,
     medianEndingBalance: median(endingBalances),
     withdrawalRate,
+    averageFailureYear,
+    averageFailureDate: averageFailureYear !== null ? addYears(asOfDate, averageFailureYear) : null,
   };
 }
 
 export interface ScenarioLongevity {
   scenario: Scenario;
+  /** True when this scenario's spend came from withdrawalRate × portfolio rather than a fixed dollar amount. */
+  usesWithdrawalRate: boolean;
   resolvedAnnualSpend: number;
+  /** resolvedAnnualSpend as a fraction of currentPortfolio — shown for every row regardless of spendMode, so rows entered as a fixed $ amount and ones entered as a rate are still directly comparable. 0 when there's no portfolio to draw against. */
+  resolvedWithdrawalRate: number;
   resolvedEndDate: string; // '' when neither the scenario nor the page default has one set
   resolvedAssumedAnnualReturn: number;
   resolvedReturnVolatility: number;
@@ -156,14 +184,20 @@ export function computeScenarioLongevity(
   defaultReturnVolatility: number,
   asOfDate: string = todayISO(),
 ): ScenarioLongevity {
-  const resolvedAnnualSpend = scenario.annualSpend ?? defaultAnnualSpend;
+  const usesWithdrawalRate = scenario.spendMode === 'rate' && scenario.withdrawalRate !== undefined;
+  const resolvedAnnualSpend = usesWithdrawalRate
+    ? currentPortfolio * scenario.withdrawalRate!
+    : (scenario.annualSpend ?? defaultAnnualSpend);
+  const resolvedWithdrawalRate = currentPortfolio > 0 ? resolvedAnnualSpend / currentPortfolio : 0;
   const resolvedEndDate = scenario.endDate ?? defaultEndDate ?? '';
   const resolvedAssumedAnnualReturn = scenario.assumedAnnualReturn ?? defaultAssumedAnnualReturn;
   const resolvedReturnVolatility = scenario.returnVolatility ?? defaultReturnVolatility;
 
   return {
     scenario,
+    usesWithdrawalRate,
     resolvedAnnualSpend,
+    resolvedWithdrawalRate,
     resolvedEndDate,
     resolvedAssumedAnnualReturn,
     resolvedReturnVolatility,

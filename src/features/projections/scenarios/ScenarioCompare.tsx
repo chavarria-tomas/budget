@@ -21,6 +21,11 @@ function money(n: number): string {
   return `${sign}$${Math.abs(Math.round(n)).toLocaleString()}`;
 }
 
+// Not a real saved Scenario — an all-defaults stand-in so "your actual current
+// settings" is just the first row of the same table instead of a separate display.
+const BASELINE_ID = '__baseline__';
+const BASELINE_SCENARIO: Scenario = { id: BASELINE_ID, name: 'Current' };
+
 // Unset until the user first reorders, so this falls back to alphabetical until then
 // rather than an arbitrary/undefined order — mirrors EnvelopeList's compareBySortOrder.
 function compareBySortOrder(a: Scenario, b: Scenario): number {
@@ -43,13 +48,10 @@ export default function ScenarioCompare({
 }: ScenarioCompareProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
 
-  if (scenarios.length === 0) {
-    return <p>No saved scenarios yet — add one below to compare what-ifs side by side.</p>;
-  }
-
   const ordered = scenarios.slice().sort(compareBySortOrder);
   const orderedIds = ordered.map((s) => s.id);
-  const rows = ordered.map((s) =>
+  const allScenarios = [BASELINE_SCENARIO, ...ordered];
+  const rows = allScenarios.map((s) =>
     computeScenarioLongevity(
       s,
       currentPortfolio,
@@ -77,6 +79,7 @@ export default function ScenarioCompare({
           <th></th>
           <th>Scenario</th>
           <th>End date</th>
+          <th>Withdrawal rate</th>
           <th>Annual spend</th>
           <th>Projected balance</th>
           <th>Likelihood</th>
@@ -85,33 +88,38 @@ export default function ScenarioCompare({
         </tr>
       </thead>
       <tbody>
-        {rows.map((r, index) => {
+        {rows.map((r) => {
+          const isBaseline = r.scenario.id === BASELINE_ID;
+          const index = isBaseline ? -1 : orderedIds.indexOf(r.scenario.id);
           const hasCustomReturnOrVolatility =
             r.scenario.assumedAnnualReturn !== undefined || r.scenario.returnVolatility !== undefined;
           return (
-            <tr key={r.scenario.id}>
+            <tr key={r.scenario.id} className={isBaseline ? 'scenario-baseline-row' : undefined}>
               <td>
-                <span className="move-buttons">
-                  <button
-                    type="button"
-                    aria-label="Move up"
-                    disabled={index === 0}
-                    onClick={() => moveScenarioInOrder(db, r.scenario.id, 'up', orderedIds)}
-                  >
-                    ▲
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Move down"
-                    disabled={index === rows.length - 1}
-                    onClick={() => moveScenarioInOrder(db, r.scenario.id, 'down', orderedIds)}
-                  >
-                    ▼
-                  </button>
-                </span>
+                {!isBaseline && (
+                  <span className="move-buttons">
+                    <button
+                      type="button"
+                      aria-label="Move up"
+                      disabled={index === 0}
+                      onClick={() => moveScenarioInOrder(db, r.scenario.id, 'up', orderedIds)}
+                    >
+                      ▲
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Move down"
+                      disabled={index === orderedIds.length - 1}
+                      onClick={() => moveScenarioInOrder(db, r.scenario.id, 'down', orderedIds)}
+                    >
+                      ▼
+                    </button>
+                  </span>
+                )}
               </td>
               <td>
-                {r.scenario.name}
+                <strong>{r.scenario.name}</strong>
+                {isBaseline && <InfoTooltip text="Your real spending and the settings above — not a saved scenario." />}
                 {hasCustomReturnOrVolatility && (
                   <InfoTooltip
                     text={`Custom assumed return ${(r.resolvedAssumedAnnualReturn * 100).toFixed(1)}% / volatility ${(r.resolvedReturnVolatility * 100).toFixed(1)}% for this scenario.`}
@@ -119,11 +127,20 @@ export default function ScenarioCompare({
                 )}
               </td>
               <td>{r.resolvedEndDate || '—'}</td>
+              <td>{(r.resolvedWithdrawalRate * 100).toFixed(1)}%</td>
               <td>{money(r.resolvedAnnualSpend)}</td>
               {r.projection ? (
                 <>
                   <td>{money(r.projection.deterministicEndingBalance)}</td>
-                  <td>{(r.projection.successProbability * 100).toFixed(0)}%</td>
+                  <td>
+                    {(r.projection.successProbability * 100).toFixed(0)}%
+                    {r.projection.averageFailureDate && (
+                      <span className="hint">
+                        {' '}
+                        (avg. failure: {r.projection.averageFailureDate})
+                      </span>
+                    )}
+                  </td>
                   <td>{money(r.projection.medianEndingBalance)}</td>
                 </>
               ) : (
@@ -132,23 +149,30 @@ export default function ScenarioCompare({
                 </td>
               )}
               <td>
-                <button type="button" onClick={() => onEdit(r.scenario)}>
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPendingDelete({ id: r.scenario.id, label: r.scenario.name });
-                  }}
-                >
-                  Delete
-                </button>
+                {!isBaseline && (
+                  <>
+                    <button type="button" onClick={() => onEdit(r.scenario)}>
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingDelete({ id: r.scenario.id, label: r.scenario.name });
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
               </td>
             </tr>
           );
         })}
       </tbody>
     </table>
+    {scenarios.length === 0 && (
+      <p className="hint">Add a scenario below to compare a what-if against your current settings above.</p>
+    )}
     </>
   );
 }

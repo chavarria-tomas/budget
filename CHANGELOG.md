@@ -5,6 +5,16 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Changed:** The Longevity and What-if scenarios sections are merged into one —
+  your real settings now show up as the "Current" row of the same table instead of a
+  separate display, and every row reports the average date among simulated paths
+  that ran out of money, when any did.
+
+- **Added:** A what-if scenario can now set its annual spend as a withdrawal rate (%
+  of portfolio) instead of a fixed dollar amount, with quick-pick buttons for the
+  Preserve capital / Spend down rates from Assumptions. Every row in the table shows
+  its implied withdrawal rate regardless of which way its spend was entered.
+
 - **Added:** A category with no envelopes yet now also shows the "+ Add envelope to
   {category}" shortcut, same as an expanded category with some already in it.
 

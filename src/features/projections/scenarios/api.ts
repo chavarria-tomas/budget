@@ -1,10 +1,12 @@
 import type { BudgetDB } from '../../../core/db/schema';
 import { appendEvent } from '../../../core/events/append';
-import type { Scenario } from './types';
+import type { Scenario, ScenarioSpendMode } from './types';
 
 export interface ScenarioInput {
   name: string;
+  spendMode?: ScenarioSpendMode;
   annualSpend?: number;
+  withdrawalRate?: number;
   endDate?: string;
   assumedAnnualReturn?: number;
   returnVolatility?: number;
@@ -18,7 +20,9 @@ export async function upsertScenario(db: BudgetDB, id: string | undefined, input
   const payload: Scenario = {
     id: scenarioId,
     name: input.name,
+    spendMode: input.spendMode,
     annualSpend: input.annualSpend,
+    withdrawalRate: input.withdrawalRate,
     endDate: input.endDate,
     assumedAnnualReturn: input.assumedAnnualReturn,
     returnVolatility: input.returnVolatility,

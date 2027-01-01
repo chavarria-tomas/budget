@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { db } from '../../../core/db';
 import { upsertScenario } from './api';
-import type { Scenario } from './types';
+import type { Scenario, ScenarioSpendMode } from './types';
 
 interface ScenarioFormProps {
   editing?: Scenario;
@@ -10,6 +10,9 @@ interface ScenarioFormProps {
   defaultEndDate?: string;
   defaultAssumedAnnualReturn: number;
   defaultReturnVolatility: number;
+  /** Quick-pick rates for the withdrawal-rate spend mode — the same ones from Assumptions. */
+  preserveCapitalRate: number;
+  spendDownRate: number;
   onDone: () => void;
 }
 
@@ -25,10 +28,16 @@ export default function ScenarioForm({
   defaultEndDate,
   defaultAssumedAnnualReturn,
   defaultReturnVolatility,
+  preserveCapitalRate,
+  spendDownRate,
   onDone,
 }: ScenarioFormProps) {
   const [name, setName] = useState(editing?.name ?? '');
+  const [spendMode, setSpendMode] = useState<ScenarioSpendMode>(editing?.spendMode ?? 'fixed');
   const [annualSpend, setAnnualSpend] = useState(editing?.annualSpend !== undefined ? String(editing.annualSpend) : '');
+  const [withdrawalRate, setWithdrawalRate] = useState(
+    editing?.withdrawalRate !== undefined ? asPercentString(editing.withdrawalRate) : '',
+  );
   const [endDate, setEndDate] = useState(editing?.endDate ?? '');
   const [assumedAnnualReturn, setAssumedAnnualReturn] = useState(
     editing?.assumedAnnualReturn !== undefined ? asPercentString(editing.assumedAnnualReturn) : '',
@@ -48,7 +57,9 @@ export default function ScenarioForm({
 
     await upsertScenario(db, editing?.id, {
       name: name.trim(),
-      annualSpend: annualSpend.trim() ? Number(annualSpend) : undefined,
+      spendMode,
+      annualSpend: spendMode === 'fixed' && annualSpend.trim() ? Number(annualSpend) : undefined,
+      withdrawalRate: spendMode === 'rate' && withdrawalRate.trim() ? Number(withdrawalRate) / 100 : undefined,
       endDate: endDate || undefined,
       assumedAnnualReturn: assumedAnnualReturn.trim() ? Number(assumedAnnualReturn) / 100 : undefined,
       returnVolatility: returnVolatility.trim() ? Number(returnVolatility) / 100 : undefined,
@@ -73,17 +84,58 @@ export default function ScenarioForm({
       <p className="hint">Leave any field below blank to use the value set above for this scenario.</p>
 
       <div className="field-row">
-        <label htmlFor="scenario-annual-spend">Annual spend</label>
-        <input
-          id="scenario-annual-spend"
-          type="number"
-          step="100"
-          min="0"
-          value={annualSpend}
-          onChange={(e) => setAnnualSpend(e.target.value)}
-          placeholder={String(Math.round(defaultAnnualSpend))}
-        />
+        <label htmlFor="scenario-spend-mode">Spending basis</label>
+        <select
+          id="scenario-spend-mode"
+          value={spendMode}
+          onChange={(e) => setSpendMode(e.target.value as ScenarioSpendMode)}
+        >
+          <option value="fixed">Fixed annual amount</option>
+          <option value="rate">Withdrawal rate (% of portfolio)</option>
+        </select>
       </div>
+
+      {spendMode === 'fixed' ? (
+        <div className="field-row">
+          <label htmlFor="scenario-annual-spend">Annual spend</label>
+          <input
+            id="scenario-annual-spend"
+            type="number"
+            step="100"
+            min="0"
+            value={annualSpend}
+            onChange={(e) => setAnnualSpend(e.target.value)}
+            placeholder={String(Math.round(defaultAnnualSpend))}
+          />
+        </div>
+      ) : (
+        <div className="field-row">
+          <label htmlFor="scenario-withdrawal-rate">Withdrawal rate (%)</label>
+          <input
+            id="scenario-withdrawal-rate"
+            type="number"
+            step="0.1"
+            min="0"
+            value={withdrawalRate}
+            onChange={(e) => setWithdrawalRate(e.target.value)}
+            placeholder="4"
+          />
+          <button
+            type="button"
+            className="secondary-link"
+            onClick={() => setWithdrawalRate(asPercentString(preserveCapitalRate))}
+          >
+            Preserve capital ({(preserveCapitalRate * 100).toFixed(1)}%)
+          </button>
+          <button
+            type="button"
+            className="secondary-link"
+            onClick={() => setWithdrawalRate(asPercentString(spendDownRate))}
+          >
+            Spend down ({(spendDownRate * 100).toFixed(1)}%)
+          </button>
+        </div>
+      )}
 
       <div className="field-row">
         <label htmlFor="scenario-end-date">End date</label>

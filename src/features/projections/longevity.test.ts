@@ -41,6 +41,36 @@ describe('computeLongevityProjection', () => {
     const result = computeLongevityProjection(2_000_000, 80_000, 0.07, 0.15, '2046-01-01', '2026-01-01');
     expect(result.withdrawalRate).toBeCloseTo(0.04);
   });
+
+  it('reports no average failure date when nothing fails', () => {
+    const result = computeLongevityProjection(2_000_000, 40_000, 0.07, 0.12, '2046-01-01', '2026-01-01');
+    expect(result.successProbability).toBeGreaterThan(0.95);
+    expect(result.averageFailureYear).toBeNull();
+    expect(result.averageFailureDate).toBeNull();
+  });
+
+  it('reports an average failure date within the horizon when most paths fail', () => {
+    const result = computeLongevityProjection(200_000, 100_000, 0.07, 0.15, '2046-01-01', '2026-01-01');
+    expect(result.successProbability).toBeLessThan(0.1);
+    expect(result.averageFailureYear).not.toBeNull();
+    expect(result.averageFailureYear!).toBeGreaterThan(0);
+    expect(result.averageFailureYear!).toBeLessThanOrEqual(20);
+    expect(result.averageFailureDate).not.toBeNull();
+    expect(result.averageFailureDate! > '2026-01-01').toBe(true);
+    expect(result.averageFailureDate! < '2046-01-01').toBe(true);
+  });
+
+  it('treats a zero or negative starting portfolio as already failed today', () => {
+    const result = computeLongevityProjection(0, 40_000, 0.07, 0.15, '2046-01-01', '2026-01-01');
+    expect(result.averageFailureYear).toBe(0);
+    expect(result.averageFailureDate).toBe('2026-01-01');
+  });
+
+  it('reports no failure date when the target date has already passed (no simulation run)', () => {
+    const result = computeLongevityProjection(500_000, 40_000, 0.07, 0.15, '2020-01-01', '2026-01-01');
+    expect(result.averageFailureYear).toBeNull();
+    expect(result.averageFailureDate).toBeNull();
+  });
 });
 
 describe('computeScenarioLongevity', () => {
@@ -84,5 +114,27 @@ describe('computeScenarioLongevity', () => {
     const result = computeScenarioLongevity(scenario, 2_000_000, 40_000, undefined, 0.07, 0.15, '2026-01-01');
     expect(result.resolvedEndDate).toBe('2046-01-01');
     expect(result.projection).not.toBeNull();
+  });
+
+  it('derives annual spend from withdrawalRate × portfolio when spendMode is "rate"', () => {
+    const scenario: Scenario = { ...baseScenario, spendMode: 'rate', withdrawalRate: 0.04 };
+    const result = computeScenarioLongevity(scenario, 2_000_000, 40_000, '2046-01-01', 0.07, 0.15, '2026-01-01');
+    expect(result.usesWithdrawalRate).toBe(true);
+    expect(result.resolvedAnnualSpend).toBe(80_000); // 4% of $2M
+    expect(result.resolvedWithdrawalRate).toBeCloseTo(0.04);
+  });
+
+  it('falls back to annualSpend when spendMode is "rate" but no rate is set', () => {
+    const scenario: Scenario = { ...baseScenario, spendMode: 'rate' };
+    const result = computeScenarioLongevity(scenario, 2_000_000, 40_000, '2046-01-01', 0.07, 0.15, '2026-01-01');
+    expect(result.usesWithdrawalRate).toBe(false);
+    expect(result.resolvedAnnualSpend).toBe(40_000);
+  });
+
+  it('reports the implied withdrawal rate even for a fixed dollar amount', () => {
+    const scenario: Scenario = { ...baseScenario, annualSpend: 100_000 };
+    const result = computeScenarioLongevity(scenario, 2_000_000, 40_000, '2046-01-01', 0.07, 0.15, '2026-01-01');
+    expect(result.usesWithdrawalRate).toBe(false);
+    expect(result.resolvedWithdrawalRate).toBeCloseTo(0.05);
   });
 });

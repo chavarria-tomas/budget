@@ -4,7 +4,6 @@ import { db } from '../../core/db';
 import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
 import { latestBalanceSnapshot } from '../accounts/api';
 import { computeAnnualBurnRate, computeCoastFire } from './retirement';
-import { computeLongevityProjection } from './longevity';
 import { getProjectionAssumptions, DEFAULT_ASSUMPTIONS } from './assumptions';
 import AssumptionsPanel from './AssumptionsPanel';
 import ScenarioForm from './scenarios/ScenarioForm';
@@ -51,15 +50,6 @@ export default function ProjectionsPage() {
     assumptions.spendDownRate,
     assumptions.assumedAnnualReturn,
   );
-  const longevity = deathDate
-    ? computeLongevityProjection(
-        currentPortfolio,
-        annualBurnRate,
-        assumptions.assumedAnnualReturn,
-        assumptions.returnVolatility,
-        deathDate,
-      )
-    : null;
 
   function handleEdit(scenario: Scenario) {
     setEditing(scenario);
@@ -137,8 +127,12 @@ export default function ProjectionsPage() {
 
       <h2>Longevity</h2>
       <p className="hint">
-        Estimate how your portfolio holds up against a specific end date — a fixed-return projection plus the odds
-        of not running out of money first, given a spread of possible annual returns.
+        Estimate how your portfolio holds up against an end date: a fixed-return projection, plus the odds of not
+        running out first from 1,000 simulated paths with some return variance built in. The "Current" row below
+        uses your real spending and the settings above; add more rows to compare what-ifs — each can override the
+        annual spend (or a withdrawal rate instead), end date, assumed return, or volatility, leaving any field
+        blank to inherit the row above. A depleted portfolio never recovers even if the market does, so over a long
+        horizon the withdrawal rate and volatility end up mattering more than the average return itself.
       </p>
       <div className="field-row">
         <label htmlFor="death-date">
@@ -152,38 +146,7 @@ export default function ProjectionsPage() {
           </button>
         )}
       </div>
-      {longevity && (
-        <>
-          <ul className="coast-fire-list">
-            <li>
-              <strong>Projected balance by {deathDate}:</strong> {money(longevity.deterministicEndingBalance)} at a
-              steady {(assumptions.assumedAnnualReturn * 100).toFixed(1)}%/yr return
-            </li>
-            <li>
-              <strong>Likelihood you don't run out first:</strong> {(longevity.successProbability * 100).toFixed(0)}%
-              <InfoTooltip text="Share of 1,000 simulated return paths — each year's return drawn from the assumed average with the volatility set above — that still had money left at the end date." />
-              {' '}
-              (median outcome across those simulations: {money(longevity.medianEndingBalance)})
-            </li>
-          </ul>
-          <p className="hint">
-            That's a {(longevity.withdrawalRate * 100).toFixed(1)}% annual withdrawal rate over{' '}
-            {Math.round(longevity.yearsRemaining)} years. The projected balance above assumes a flat{' '}
-            {(assumptions.assumedAnnualReturn * 100).toFixed(1)}%/yr every single year; the likelihood instead comes
-            from 1,000 runs where returns swing ±{(assumptions.returnVolatility * 100).toFixed(0)}% around that
-            average, and a balance that reaches $0 stays there even if the market recovers afterward. Over a horizon
-            this long, the withdrawal rate and that volatility end up mattering more than the average return itself —
-            the biggest levers are spending less (try "Test annual spend" above), picking a nearer end date, or
-            starting with more saved.
-          </p>
-        </>
-      )}
 
-      <h2>What-if scenarios</h2>
-      <p className="hint">
-        Compare several Longevity projections side by side — each scenario can override the annual spend, end date,
-        assumed return, or volatility above; leave a field blank on a scenario to use the value set above for it.
-      </p>
       <ScenarioCompare
         scenarios={scenarios ?? []}
         currentPortfolio={currentPortfolio}
@@ -201,6 +164,8 @@ export default function ProjectionsPage() {
           defaultEndDate={deathDate || undefined}
           defaultAssumedAnnualReturn={assumptions.assumedAnnualReturn}
           defaultReturnVolatility={assumptions.returnVolatility}
+          preserveCapitalRate={assumptions.preserveCapitalRate}
+          spendDownRate={assumptions.spendDownRate}
           onDone={handleDone}
         />
       ) : (

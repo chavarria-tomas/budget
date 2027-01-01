@@ -412,6 +412,10 @@ select {
   opacity: 0.6;
 }
 
+.scenario-baseline-row td {
+  background: var(--surface-raised);
+}
+
 .interval-input {
   width: 4em;
 }
