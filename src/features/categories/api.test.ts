@@ -7,7 +7,45 @@ import {
   moveCategoryInOrder,
   renameCategory,
   updateCategory,
+  categoriesInUse,
+  deleteCategory,
 } from './api';
+import type { Category } from './types';
+import type { Envelope } from '../envelopes/types';
+import type { Transaction } from '../transactions/types';
+import type { RecurringRule } from '../recurring/types';
+
+function envelope(categoryId: string): Envelope {
+  return { id: crypto.randomUUID(), categoryId, period: '2026-01', budgeted: 100 };
+}
+
+function transaction(categoryId: string): Transaction {
+  return {
+    id: crypto.randomUUID(),
+    accountId: 'account-1',
+    date: '2026-01-15',
+    splits: [{ categoryId, amountOriginal: -10, amountUsd: -10 }],
+    amountOriginal: -10,
+    currency: 'USD',
+    amountUsd: -10,
+    fxStatus: 'resolved',
+    isTransfer: false,
+    needsConfirmation: false,
+  };
+}
+
+function recurringRule(categoryId: string): RecurringRule {
+  return {
+    id: crypto.randomUUID(),
+    accountId: 'account-1',
+    categoryId,
+    amountOriginal: -10,
+    currency: 'USD',
+    frequency: { unit: 'month', interval: 1 },
+    nextDueDate: '2026-02-01',
+    active: true,
+  };
+}
 
 let db: BudgetDB;
 let dbCounter = 0;
@@ -111,5 +149,37 @@ describe('findCategoryByName', () => {
 
   it('returns undefined when there is no match', async () => {
     expect(await findCategoryByName(db, 'Nope')).toBeUndefined();
+  });
+});
+
+describe('categoriesInUse', () => {
+  const categories: Category[] = [{ id: 'parent', name: 'Parent' }, { id: 'child', name: 'Child', parentCategoryId: 'parent' }];
+
+  it('flags a category referenced by an envelope', () => {
+    expect(categoriesInUse([], [envelope('cat-1')], [], []).has('cat-1')).toBe(true);
+  });
+
+  it('flags a category referenced by a transaction split', () => {
+    expect(categoriesInUse([], [], [transaction('cat-1')], []).has('cat-1')).toBe(true);
+  });
+
+  it('flags a category referenced by a recurring rule', () => {
+    expect(categoriesInUse([], [], [], [recurringRule('cat-1')]).has('cat-1')).toBe(true);
+  });
+
+  it('flags a category that is another category\'s parent', () => {
+    expect(categoriesInUse(categories, [], [], []).has('parent')).toBe(true);
+  });
+
+  it('leaves an unreferenced category out of the set', () => {
+    expect(categoriesInUse(categories, [envelope('child')], [], []).has('lonely')).toBe(false);
+  });
+});
+
+describe('deleteCategory', () => {
+  it('removes the category', async () => {
+    const id = await createCategory(db, 'Unused');
+    await deleteCategory(db, id);
+    expect(await db.categories.get(id)).toBeUndefined();
   });
 });

@@ -1,6 +1,9 @@
 import type { BudgetDB } from '../../core/db/schema';
 import { appendEvent } from '../../core/events/append';
 import type { Category } from './types';
+import type { Envelope } from '../envelopes/types';
+import type { Transaction } from '../transactions/types';
+import type { RecurringRule } from '../recurring/types';
 
 export async function createCategory(db: BudgetDB, name: string): Promise<string> {
   const id = crypto.randomUUID();
@@ -63,4 +66,30 @@ export async function moveCategoryInOrder(
  */
 export async function renameCategory(db: BudgetDB, categoryId: string, newName: string): Promise<void> {
   await updateCategory(db, categoryId, { name: newName.trim() });
+}
+
+/**
+ * Every category id referenced from somewhere else — an envelope (any period), a
+ * transaction split, a recurring rule, or as another category's parent. Deleting one
+ * of these outright would orphan that reference; reassigning or cascading those is a
+ * bigger feature than this guard is meant to cover, so deletion is limited to
+ * categories with nothing pointing at them at all.
+ */
+export function categoriesInUse(
+  categories: Category[],
+  envelopes: Envelope[],
+  transactions: Transaction[],
+  recurringRules: RecurringRule[],
+): Set<string> {
+  const inUse = new Set<string>();
+  for (const e of envelopes) inUse.add(e.categoryId);
+  for (const tx of transactions) for (const s of tx.splits) inUse.add(s.categoryId);
+  for (const r of recurringRules) inUse.add(r.categoryId);
+  for (const c of categories) if (c.parentCategoryId) inUse.add(c.parentCategoryId);
+  return inUse;
+}
+
+/** Only ever call this once `categoriesInUse` confirms nothing references this category. */
+export async function deleteCategory(db: BudgetDB, categoryId: string): Promise<void> {
+  await appendEvent(db, 'category', categoryId, 'delete', {});
 }

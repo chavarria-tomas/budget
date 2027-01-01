@@ -6,9 +6,11 @@ import { getDefaultCurrency } from '../../core/settings/currencyPreference';
 import { computeCategoryEnvelopes, type EnvelopeComputed } from './rollover';
 import { copyEnvelopesToPeriod } from './api';
 import { getYearlyGoal, upsertYearlyGoal, retryYearlyGoalFx } from '../yearlyGoal/api';
+import { categoriesInUse } from '../categories/api';
 import EnvelopeForm from './EnvelopeForm';
 import EnvelopeList from './EnvelopeList';
 import CategoryForm from '../categories/CategoryForm';
+import CategoryList from '../categories/CategoryList';
 import type { Envelope } from './types';
 import type { Category } from '../categories/types';
 
@@ -21,6 +23,7 @@ export default function EnvelopesPage() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Envelope | undefined>(undefined);
   const [editingCategory, setEditingCategory] = useState<Category | undefined>(undefined);
+  const [showCategoryCreate, setShowCategoryCreate] = useState(false);
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState('');
   const [goalCurrencyInput, setGoalCurrencyInput] = useState('');
@@ -30,7 +33,9 @@ export default function EnvelopesPage() {
   const allEnvelopes = useLiveQuery(() => db.envelopes.toArray(), [], []);
   const allTransactions = useLiveQuery(() => db.transactions.toArray(), [], []);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
+  const recurringRules = useLiveQuery(() => db.recurringRules.toArray(), [], []);
   const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]));
+  const categoriesInUseIds = categoriesInUse(categories ?? [], allEnvelopes ?? [], allTransactions ?? [], recurringRules ?? []);
   const defaultCurrency = useLiveQuery(() => getDefaultCurrency(db), []);
 
   const year = period.slice(0, 4);
@@ -125,6 +130,10 @@ export default function EnvelopesPage() {
 
   const categoryEditForm = editingCategory ? (
     <CategoryForm category={editingCategory} categories={categories ?? []} onDone={handleCategoryDone} />
+  ) : null;
+
+  const categoryCreateForm = showCategoryCreate ? (
+    <CategoryForm categories={categories ?? []} onDone={() => setShowCategoryCreate(false)} />
   ) : null;
 
   return (
@@ -237,6 +246,25 @@ export default function EnvelopesPage() {
             Add envelope
           </button>
         ))}
+
+      <details className="category-management">
+        <summary>Manage categories</summary>
+        <CategoryList
+          categories={categories ?? []}
+          inUseIds={categoriesInUseIds}
+          onEdit={handleEditCategory}
+          editingCategoryId={editingCategory?.id}
+          editForm={editingCategory ? categoryEditForm : undefined}
+        />
+        {!editingCategory &&
+          (showCategoryCreate ? (
+            categoryCreateForm
+          ) : (
+            <button type="button" onClick={() => setShowCategoryCreate(true)}>
+              Add category
+            </button>
+          ))}
+      </details>
     </div>
   );
 }

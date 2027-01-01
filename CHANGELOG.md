@@ -5,6 +5,12 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Added:** A "Manage categories" section at the bottom of the Envelopes page lists
+  every category (including ones with no envelope or children yet, which otherwise
+  never showed up anywhere) and lets you create, rename, reparent, reorder, or delete
+  one directly — no need to create a throwaway envelope just to get a category to
+  exist. Delete is only available for a category nothing else references (no
+  envelope in any period, no transaction, no recurring rule, and no child category).
 - **Fixed:** On the Envelopes page, a category that's both a parent (has children)
   and has its own $0/no-spend envelope used to show that envelope as a separate row
   right under the group header — redundant, since it carried no information beyond
