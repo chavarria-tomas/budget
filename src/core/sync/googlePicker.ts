@@ -90,6 +90,11 @@ export interface PickedFolder {
  * grants this app drive.file-level access to just that folder, the same way picking
  * an existing spreadsheet does — browsing is not limited to folders the app already
  * created. Resolves to null if the user cancels (meaning: use Drive's top level).
+ *
+ * `setIncludeFolders(true)` is required alongside `setSelectFolderEnabled(true)` — without
+ * it, a folder the user clicks is only ever navigated into, never itself selectable, so
+ * the Picker keeps waiting for a file pick that can never come. (A `setMimeTypes` filter
+ * was tried here first and caused exactly that: it suppressed folder selection entirely.)
  */
 export async function pickFolder(accessToken: string): Promise<PickedFolder | null> {
   if (!PICKER_API_KEY) {
@@ -101,9 +106,7 @@ export async function pickFolder(accessToken: string): Promise<PickedFolder | nu
   const picker = window.google!.picker!;
 
   return new Promise((resolve) => {
-    const view = new picker.DocsView(picker.ViewId.FOLDERS)
-      .setSelectFolderEnabled(true)
-      .setMimeTypes('application/vnd.google-apps.folder');
+    const view = new picker.DocsView(picker.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true);
     const instance = new picker.PickerBuilder()
       .addView(view)
       .setOAuthToken(accessToken)

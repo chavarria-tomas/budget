@@ -11,6 +11,9 @@ history for full implementation detail.
   location…" option in Settings lets you pick where that folder itself gets
   created, the first time — it's ignored afterward since the folder then
   already exists.
+- **Fixed:** The "Choose a folder location…" picker wouldn't let a folder itself be
+  selected — clicking one only ever navigated inside it, waiting forever for a file
+  pick that could never come.
 - **Added:** A "Danger zone" section in Settings can now permanently delete all
   transaction history in one confirmed action, while leaving envelopes, categories,
   accounts, and recurring rules untouched — useful for starting to track in earnest

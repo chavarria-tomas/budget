@@ -11,6 +11,7 @@ function installFakeWindow(pickedDoc: { id: string; name?: string } | null) {
 
   class FakeDocsView {
     setMimeTypes = vi.fn().mockReturnThis();
+    setIncludeFolders = vi.fn().mockReturnThis();
     setSelectFolderEnabled = vi.fn().mockReturnThis();
   }
 
