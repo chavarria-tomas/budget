@@ -5,6 +5,11 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Added:** A "Nuclear option" in Settings → Danger zone deletes every bit of local
+  data on this device — all entities, the full event log, the sync connection, PIN,
+  and cached FX rates — then reloads into a blank, first-launch app. Gated behind
+  typing "DELETE EVERYTHING" to confirm. Never touches a connected spreadsheet;
+  it's a local-only reset.
 - **Fixed:** Connecting to a different Google Sheets spreadsheet than the one this
   device was last syncing to (e.g. a brand-new blank one) could silently never push
   pre-existing local history to it, because the only local bookkeeping trying to
