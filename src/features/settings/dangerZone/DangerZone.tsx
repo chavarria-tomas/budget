@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../../core/db';
-import { deleteAllTransactions } from '../transactions/api';
-import ConfirmDialog from '../../ui/ConfirmDialog';
+import { db } from '../../../core/db';
+import { deleteAllTransactions } from '../../transactions/api';
+import ConfirmDialog from '../../../ui/ConfirmDialog';
 
 export default function DangerZone() {
   const count = useLiveQuery(() => db.transactions.count(), []);
