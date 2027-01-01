@@ -5,6 +5,16 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Fixed:** Connecting to an existing, completely blank spreadsheet (one picked via
+  "Connect existing" that this app never set up — no tabs of its own yet) failed with
+  "Unable to parse range: Events!A2:A", since connecting assumed the Events tab it
+  needs already existed. It's now created on the spot if missing, along with its
+  header row — without that header, the very first push to a truly empty tab would
+  have landed its first row where every pull expects a header instead, permanently
+  hiding that one event from every future pull, on any device.
+- **Added:** Google's own reason for a failing Sheets/Drive API request (e.g. "Unable
+  to parse range: ...") now shows up in the app's error messages, not just a bare
+  HTTP status code — needed to track down the bug above.
 - **Added:** A "Nuclear option" in Settings → Danger zone deletes every bit of local
   data on this device — all entities, the full event log, the sync connection, PIN,
   and cached FX rates — then reloads into a blank, first-launch app. Gated behind

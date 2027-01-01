@@ -1,3 +1,5 @@
+import { EVENTS_HEADER } from './eventsSheetFormat';
+
 const SHEETS_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 
 /** Google's own reason for a failing request (e.g. "Unable to parse range: ..."), when the error body parses as JSON. */
@@ -113,4 +115,18 @@ export async function ensureSheetExists(accessToken: string, spreadsheetId: stri
     method: 'POST',
     body: JSON.stringify({ requests: [{ addSheet: { properties: { title } } }] }),
   });
+}
+
+/**
+ * Writes the header row into a completely empty Events tab. Without this, the very
+ * first-ever push to a blank tab would land its first row at row 1 — but every pull
+ * always starts reading from row 2 (pullEngine.ts treats row 1 as the header
+ * unconditionally), so that first event would be silently invisible to every future
+ * pull, from any device, forever. No-op if the tab already has anything in row 1 —
+ * never overwrites real data on a spreadsheet that's already in use.
+ */
+export async function ensureEventsHeader(accessToken: string, spreadsheetId: string): Promise<void> {
+  const existing = await getValues(accessToken, spreadsheetId, 'Events!A1:A1');
+  if (existing.length > 0) return;
+  await updateValues(accessToken, spreadsheetId, 'Events!A1:J1', [EVENTS_HEADER]);
 }

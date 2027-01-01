@@ -7,8 +7,10 @@ import {
   clearValues,
   listSheetTitles,
   ensureSheetExists,
+  ensureEventsHeader,
   SheetsApiError,
 } from './sheetsClient';
+import { EVENTS_HEADER } from './eventsSheetFormat';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -98,6 +100,23 @@ describe('sheetsClient', () => {
     expect(fetchMock.mock.calls[1][0]).toContain(':batchUpdate');
     const body = JSON.parse(fetchMock.mock.calls[1][1].body);
     expect(body.requests[0].addSheet.properties.title).toBe('Archive-2024');
+  });
+
+  it('ensureEventsHeader writes the header row when the Events tab is completely empty', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) }).mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+    await ensureEventsHeader('token', 'sheet-1');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toContain('A1%3AA1');
+    expect(fetchMock.mock.calls[1][1].method).toBe('PUT');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).values).toEqual([EVENTS_HEADER]);
+  });
+
+  it('ensureEventsHeader is a no-op when row 1 already has anything in it', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ values: [['id']] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await ensureEventsHeader('token', 'sheet-1');
+    expect(fetchMock).toHaveBeenCalledTimes(1); // only the read, no write
   });
 
   it('throws a SheetsApiError carrying the HTTP status on a non-ok response', async () => {

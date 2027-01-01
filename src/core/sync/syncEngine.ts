@@ -1,6 +1,6 @@
 import type { BudgetDB } from '../db/schema';
 import { getAccessToken, clearToken, AuthError } from './googleAuth';
-import { createSpreadsheet, getSpreadsheetTitle } from './sheetsClient';
+import { createSpreadsheet, getSpreadsheetTitle, ensureSheetExists, ensureEventsHeader } from './sheetsClient';
 import { moveIntoAppFolder } from './driveClient';
 import { pushPendingEvents, countPendingEvents } from './pushEngine';
 import { pullNewEvents, listRemoteEventIds } from './pullEngine';
@@ -117,6 +117,13 @@ export async function loadConnectionState(db: BudgetDB): Promise<void> {
  * doesn't re-push — and therefore duplicate — rows it already has).
  */
 async function finishConnecting(db: BudgetDB, token: string, spreadsheetId: string, title: string): Promise<void> {
+  // connectNew's spreadsheet always has these already; connectExisting's might be a
+  // plain blank sheet someone picked that was never touched by this app, where
+  // reading a range on a tab that doesn't exist yet would otherwise 400, and where a
+  // first push with no header row already in place would silently corrupt row 1's
+  // "row 2 onward is real data" assumption every pull depends on.
+  await ensureSheetExists(token, spreadsheetId, 'Events');
+  await ensureEventsHeader(token, spreadsheetId);
   const remoteIds = await listRemoteEventIds(token, spreadsheetId);
   await db.events.toCollection().modify((event) => {
     event.synced = remoteIds.has(event.id) ? 1 : 0;

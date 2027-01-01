@@ -26,6 +26,8 @@ vi.mock('./sheetsClient', () => ({
   getSpreadsheetTitle: vi.fn(),
   appendValues: vi.fn(),
   getValues: vi.fn(),
+  ensureSheetExists: vi.fn(),
+  ensureEventsHeader: vi.fn(),
 }));
 vi.mock('./driveClient', () => ({
   moveIntoAppFolder: vi.fn(),
@@ -47,6 +49,8 @@ beforeEach(() => {
   vi.mocked(sheetsClient.getSpreadsheetTitle).mockReset().mockResolvedValue('Existing Sheet');
   vi.mocked(sheetsClient.appendValues).mockReset().mockResolvedValue(undefined);
   vi.mocked(sheetsClient.getValues).mockReset().mockResolvedValue([]);
+  vi.mocked(sheetsClient.ensureSheetExists).mockReset().mockResolvedValue(undefined);
+  vi.mocked(sheetsClient.ensureEventsHeader).mockReset().mockResolvedValue(undefined);
   vi.mocked(driveClient.moveIntoAppFolder).mockReset().mockResolvedValue(undefined);
   vi.mocked(backupEngine.shouldRunWeeklyBackup).mockReset().mockResolvedValue(false);
   vi.mocked(backupEngine.runWeeklyBackup)
@@ -89,6 +93,15 @@ describe('connectExisting', () => {
     await connectExisting(db, 'sheet-existing');
     expect(sheetsClient.getSpreadsheetTitle).toHaveBeenCalledWith('token-abc', 'sheet-existing');
     expect(getSyncStatus()).toMatchObject({ connected: true, spreadsheetId: 'sheet-existing', spreadsheetTitle: 'Existing Sheet' });
+  });
+
+  // connectExisting can target a plain blank spreadsheet someone picked that this app
+  // never created (no Events tab, no header row) — unlike connectNew's, which always
+  // has both already. Both must be made true before anything reads/writes that tab.
+  it('makes sure the Events tab and its header row exist, even on a completely blank spreadsheet', async () => {
+    await connectExisting(db, 'sheet-blank');
+    expect(sheetsClient.ensureSheetExists).toHaveBeenCalledWith('token-abc', 'sheet-blank', 'Events');
+    expect(sheetsClient.ensureEventsHeader).toHaveBeenCalledWith('token-abc', 'sheet-blank');
   });
 });
 
