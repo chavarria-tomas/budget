@@ -3,7 +3,7 @@ import { getAccessToken, clearToken, AuthError } from './googleAuth';
 import { createSpreadsheet, getSpreadsheetTitle } from './sheetsClient';
 import { moveIntoAppFolder } from './driveClient';
 import { pushPendingEvents, countPendingEvents } from './pushEngine';
-import { pullNewEvents } from './pullEngine';
+import { pullNewEvents, listRemoteEventIds } from './pullEngine';
 import { regenerateOverview } from './overviewSheet';
 import { shouldRunWeeklyBackup, runWeeklyBackup, listBackups } from '../backup/backupEngine';
 
@@ -23,10 +23,6 @@ export interface SyncStatus {
 
 const SPREADSHEET_ID_KEY = 'sheetsSpreadsheetId';
 const SPREADSHEET_TITLE_KEY = 'sheetsSpreadsheetTitle';
-// Deliberately NOT cleared by disconnect() (unlike SPREADSHEET_ID_KEY/CURSOR_KEY) — it
-// needs to survive a disconnect so finishConnecting can still tell whether the next
-// spreadsheet connected to is the same one or a genuinely different destination.
-const LAST_PUSHED_SPREADSHEET_ID_KEY = 'lastPushedSpreadsheetId';
 const CURSOR_KEY = 'sheetsRowCursor';
 
 let status: SyncStatus = {
@@ -103,26 +99,31 @@ export async function loadConnectionState(db: BudgetDB): Promise<void> {
 }
 
 /**
- * `synced: 1` on an event only ever meant "pushed to whatever spreadsheet this device
- * was connected to at the time" — it's not scoped to a particular spreadsheet. So
- * connecting to a genuinely different spreadsheet than the one this device last pushed
- * to (a brand-new one, or an existing one some other device set up) needs every local
- * event marked unsynced again, or the new destination would silently stay missing all
- * of this device's pre-existing history forever, even though the app's own local view
- * of that data is completely unaffected (it's read from the local database, not the
- * spreadsheet) — which is exactly why the app can still show old transactions while a
- * freshly connected, blank spreadsheet never receives them.
+ * `synced: 1` on an event only ever meant "this device has pushed it somewhere" — it
+ * was never scoped to a particular spreadsheet, and trying to track "which spreadsheet
+ * did I last push to" as separate local bookkeeping has its own bootstrapping problem:
+ * a device that already had synced events before that bookkeeping itself existed (i.e.
+ * every real device, the first time it connects after this fix ships) looks identical
+ * to a device that's never pushed anywhere. Either way, trusting local flags here risks
+ * silently leaving the new spreadsheet missing this device's history forever, even
+ * though the app's own local view of that data stays completely unaffected (it's read
+ * from the local database, never the spreadsheet) — which is exactly why the app kept
+ * showing old transactions while a freshly connected spreadsheet never received them.
+ *
+ * So instead of trusting local state, this reconciles against the spreadsheet's actual
+ * contents: any local event whose id isn't already sitting in its Events tab gets
+ * marked unsynced (so the push below backfills it), and any event that IS already
+ * there gets marked synced (so reconnecting to the same spreadsheet after a disconnect
+ * doesn't re-push — and therefore duplicate — rows it already has).
  */
-async function finishConnecting(db: BudgetDB, spreadsheetId: string, title: string): Promise<void> {
-  const lastPushedRecord = await db.meta.get(LAST_PUSHED_SPREADSHEET_ID_KEY);
-  const lastPushedId = lastPushedRecord?.value as string | undefined;
-  if (lastPushedId !== undefined && lastPushedId !== spreadsheetId) {
-    await db.events.toCollection().modify({ synced: 0 });
-  }
+async function finishConnecting(db: BudgetDB, token: string, spreadsheetId: string, title: string): Promise<void> {
+  const remoteIds = await listRemoteEventIds(token, spreadsheetId);
+  await db.events.toCollection().modify((event) => {
+    event.synced = remoteIds.has(event.id) ? 1 : 0;
+  });
   await db.meta.bulkPut([
     { key: SPREADSHEET_ID_KEY, value: spreadsheetId },
     { key: SPREADSHEET_TITLE_KEY, value: title },
-    { key: LAST_PUSHED_SPREADSHEET_ID_KEY, value: spreadsheetId },
   ]);
   setStatus({ connected: true, spreadsheetId, spreadsheetTitle: title, syncing: false, needsReconnect: false });
   await syncNow(db, { interactive: false });
@@ -145,7 +146,7 @@ export async function connectNew(db: BudgetDB, title = 'Budget', parentFolderId?
       // intentionally ignored — organization is a nicety; the spreadsheet still
       // works fine sitting at Drive root if this fails.
     }
-    await finishConnecting(db, spreadsheetId, title);
+    await finishConnecting(db, token, spreadsheetId, title);
   } catch (err) {
     setStatus({ syncing: false, lastError: err instanceof Error ? err.message : 'Failed to connect' });
     throw err;
@@ -158,7 +159,7 @@ export async function connectExisting(db: BudgetDB, spreadsheetId: string): Prom
   try {
     const token = await getAccessToken({ interactive: true });
     const title = await getSpreadsheetTitle(token, spreadsheetId);
-    await finishConnecting(db, spreadsheetId, title);
+    await finishConnecting(db, token, spreadsheetId, title);
   } catch (err) {
     setStatus({ syncing: false, lastError: err instanceof Error ? err.message : 'Failed to connect' });
     throw err;

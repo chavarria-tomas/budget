@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { BudgetDB } from '../db/schema';
-import { pullNewEvents } from './pullEngine';
+import { pullNewEvents, listRemoteEventIds } from './pullEngine';
 import * as sheetsClient from './sheetsClient';
 import { eventToRow } from './eventsSheetFormat';
 import type { Event } from '../events/types';
@@ -78,5 +78,24 @@ describe('pullNewEvents', () => {
     const pulled = await pullNewEvents(db, 'token', 'sheet-1');
     expect(pulled).toBe(0);
     expect(await db.meta.get('sheetsRowCursor')).toBeUndefined();
+  });
+});
+
+describe('listRemoteEventIds', () => {
+  it('reads only the id column, from row 2 onward', async () => {
+    vi.mocked(sheetsClient.getValues).mockResolvedValue([['evt-1'], ['evt-2']]);
+    const ids = await listRemoteEventIds('token', 'sheet-1');
+    expect(ids).toEqual(new Set(['evt-1', 'evt-2']));
+    expect(sheetsClient.getValues).toHaveBeenCalledWith('token', 'sheet-1', 'Events!A2:A');
+  });
+
+  it('returns an empty set for a blank spreadsheet', async () => {
+    vi.mocked(sheetsClient.getValues).mockResolvedValue([]);
+    await expect(listRemoteEventIds('token', 'sheet-1')).resolves.toEqual(new Set());
+  });
+
+  it('ignores a row with a blank id cell', async () => {
+    vi.mocked(sheetsClient.getValues).mockResolvedValue([['evt-1'], ['']]);
+    await expect(listRemoteEventIds('token', 'sheet-1')).resolves.toEqual(new Set(['evt-1']));
   });
 });

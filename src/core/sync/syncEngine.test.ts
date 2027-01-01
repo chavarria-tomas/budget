@@ -92,50 +92,59 @@ describe('connectExisting', () => {
   });
 });
 
-describe('switching to a different spreadsheet than the one last pushed to', () => {
-  async function seedAlreadySyncedTransaction(): Promise<string> {
-    const txId = crypto.randomUUID();
-    await appendEvent(db, 'transaction', txId, 'create', { id: txId });
-    await db.events.toCollection().modify({ synced: 1 });
-    return txId;
+describe('reconciling local sync state against what the spreadsheet actually has', () => {
+  // A local event's `synced` flag is deliberately set up wrong here (the opposite of
+  // what the scenario needs) before connecting, so each test proves finishConnecting's
+  // reconciliation — not the event's pre-existing flag — is what decides the outcome.
+  async function seedLocalEvent(synced: 0 | 1): Promise<{ eventId: string }> {
+    const entityId = crypto.randomUUID();
+    const event = await appendEvent(db, 'transaction', entityId, 'create', { id: entityId });
+    await db.events.toCollection().modify({ synced });
+    return { eventId: event.id };
   }
 
-  // Column 6 of an events-row (see EVENTS_HEADER in eventsSheetFormat.ts) is entityId —
-  // the transaction's own id, as opposed to column 0, the event's own (unrelated) id.
-  function pushedEntityIds(): string[] {
+  /** Simulates the spreadsheet's actual Events tab content for both the id-only reconciliation read and the full pull read. */
+  function mockRemoteSheet(ids: string[]) {
+    vi.mocked(sheetsClient.getValues).mockImplementation(async (_token, _id, range) => {
+      if (/^Events!A\d+:A$/.test(range)) return ids.map((id) => [id]);
+      return [];
+    });
+  }
+
+  function pushedEventIds(): string[] {
     return vi
       .mocked(sheetsClient.appendValues)
-      .mock.calls.flatMap(([, , , rows]) => (rows as unknown[][]).map((row) => row[6] as string));
+      .mock.calls.flatMap(([, , , rows]) => (rows as unknown[][]).map((row) => row[0] as string));
   }
 
-  it('re-pushes every event once connected to a genuinely different spreadsheet', async () => {
+  it('pushes a local event the spreadsheet does not actually have, even though it was locally flagged already-synced', async () => {
+    const { eventId } = await seedLocalEvent(1);
+    mockRemoteSheet([]); // blank spreadsheet — nothing is really there yet
+
     await connectExisting(db, 'sheet-a');
-    const txId = await seedAlreadySyncedTransaction();
 
-    vi.mocked(sheetsClient.appendValues).mockClear();
-    await disconnect(db);
-    await connectExisting(db, 'sheet-b');
-
-    expect(pushedEntityIds()).toContain(txId);
+    expect(pushedEventIds()).toContain(eventId);
   });
 
-  it('does not re-push already-synced events when reconnecting to the same spreadsheet after a disconnect', async () => {
-    await connectExisting(db, 'sheet-a');
-    await seedAlreadySyncedTransaction();
+  it('does not re-push a local event the spreadsheet already has, even though it was locally flagged unsynced', async () => {
+    const { eventId } = await seedLocalEvent(0);
+    mockRemoteSheet([eventId]); // already present remotely
 
-    vi.mocked(sheetsClient.appendValues).mockClear();
-    await disconnect(db);
     await connectExisting(db, 'sheet-a');
 
     expect(sheetsClient.appendValues).not.toHaveBeenCalled();
   });
 
-  it('leaves already-synced events alone on this device\'s very first-ever connection', async () => {
-    const txId = await seedAlreadySyncedTransaction();
-
+  it('backfills full history after a disconnect + reconnect to a different, still out-of-date spreadsheet', async () => {
+    mockRemoteSheet([]);
     await connectExisting(db, 'sheet-a');
+    const { eventId } = await seedLocalEvent(1); // a later local edit, already (wrongly) marked synced
 
-    expect(pushedEntityIds()).not.toContain(txId);
+    vi.mocked(sheetsClient.appendValues).mockClear();
+    await disconnect(db);
+    await connectExisting(db, 'sheet-b'); // sheet-b's mocked content is still just []
+
+    expect(pushedEventIds()).toContain(eventId);
   });
 });
 

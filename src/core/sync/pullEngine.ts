@@ -41,3 +41,15 @@ export async function pullNewEvents(db: BudgetDB, accessToken: string, spreadshe
   await db.meta.put({ key: CURSOR_KEY, value: startRow + rows.length - 1 });
   return newEvents.length;
 }
+
+/**
+ * Reads every event id currently present in the Events tab (id-only column, same
+ * cheap-read pattern archiveJob.ts uses for its own already-archived checks) — used
+ * when connecting, to reconcile local `synced` bookkeeping against the spreadsheet's
+ * actual contents instead of trusting it blindly. See finishConnecting in
+ * syncEngine.ts for why that trust isn't safe on its own.
+ */
+export async function listRemoteEventIds(accessToken: string, spreadsheetId: string): Promise<Set<string>> {
+  const rows = await getValues(accessToken, spreadsheetId, 'Events!A2:A');
+  return new Set(rows.map((r) => r[0]).filter((id): id is string => Boolean(id)));
+}
