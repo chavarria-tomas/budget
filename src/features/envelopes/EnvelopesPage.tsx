@@ -6,7 +6,7 @@ import { getDefaultCurrency } from '../../core/settings/currencyPreference';
 import { computeCategoryEnvelopes, type EnvelopeComputed } from './rollover';
 import { copyEnvelopesToPeriod } from './api';
 import { getYearlyGoal, upsertYearlyGoal, retryYearlyGoalFx } from '../yearlyGoal/api';
-import { categoriesInUse } from '../categories/api';
+import { categoryUsage } from '../categories/api';
 import EnvelopeForm from './EnvelopeForm';
 import EnvelopeList from './EnvelopeList';
 import CategoryForm from '../categories/CategoryForm';
@@ -35,7 +35,7 @@ export default function EnvelopesPage() {
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
   const recurringRules = useLiveQuery(() => db.recurringRules.toArray(), [], []);
   const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]));
-  const categoriesInUseIds = categoriesInUse(categories ?? [], allEnvelopes ?? [], allTransactions ?? [], recurringRules ?? []);
+  const categoryUsageById = categoryUsage(categories ?? [], allEnvelopes ?? [], allTransactions ?? [], recurringRules ?? []);
   const defaultCurrency = useLiveQuery(() => getDefaultCurrency(db), []);
 
   const year = period.slice(0, 4);
@@ -251,7 +251,7 @@ export default function EnvelopesPage() {
         <summary>Manage categories</summary>
         <CategoryList
           categories={categories ?? []}
-          inUseIds={categoriesInUseIds}
+          usageById={categoryUsageById}
           onEdit={handleEditCategory}
           editingCategoryId={editingCategory?.id}
           editForm={editingCategory ? categoryEditForm : undefined}

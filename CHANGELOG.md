@@ -10,7 +10,9 @@ history for full implementation detail.
   never showed up anywhere) and lets you create, rename, reparent, reorder, or delete
   one directly — no need to create a throwaway envelope just to get a category to
   exist. Delete is only available for a category nothing else references (no
-  envelope in any period, no transaction, no recurring rule, and no child category).
+  envelope in any period, no transaction, no recurring rule, and no child category) —
+  when it's blocked, the row spells out why (e.g. "In use by 2 envelopes, 1
+  transaction — can't delete"), shown visibly rather than only on hover.
 - **Fixed:** On the Envelopes page, a category that's both a parent (has children)
   and has its own $0/no-spend envelope used to show that envelope as a separate row
   right under the group header — redundant, since it carried no information beyond

@@ -7,7 +7,8 @@ import {
   moveCategoryInOrder,
   renameCategory,
   updateCategory,
-  categoriesInUse,
+  categoryUsage,
+  describeCategoryUsage,
   deleteCategory,
 } from './api';
 import type { Category } from './types';
@@ -152,27 +153,56 @@ describe('findCategoryByName', () => {
   });
 });
 
-describe('categoriesInUse', () => {
+describe('categoryUsage', () => {
   const categories: Category[] = [{ id: 'parent', name: 'Parent' }, { id: 'child', name: 'Child', parentCategoryId: 'parent' }];
 
-  it('flags a category referenced by an envelope', () => {
-    expect(categoriesInUse([], [envelope('cat-1')], [], []).has('cat-1')).toBe(true);
+  it('counts a category referenced by an envelope', () => {
+    expect(categoryUsage([], [envelope('cat-1')], [], []).get('cat-1')).toEqual({
+      envelopeCount: 1,
+      transactionCount: 0,
+      recurringRuleCount: 0,
+      childCount: 0,
+    });
   });
 
-  it('flags a category referenced by a transaction split', () => {
-    expect(categoriesInUse([], [], [transaction('cat-1')], []).has('cat-1')).toBe(true);
+  it('counts a category referenced by a transaction split', () => {
+    expect(categoryUsage([], [], [transaction('cat-1')], []).get('cat-1')?.transactionCount).toBe(1);
   });
 
-  it('flags a category referenced by a recurring rule', () => {
-    expect(categoriesInUse([], [], [], [recurringRule('cat-1')]).has('cat-1')).toBe(true);
+  it('counts a category referenced by a recurring rule', () => {
+    expect(categoryUsage([], [], [], [recurringRule('cat-1')]).get('cat-1')?.recurringRuleCount).toBe(1);
   });
 
-  it('flags a category that is another category\'s parent', () => {
-    expect(categoriesInUse(categories, [], [], []).has('parent')).toBe(true);
+  it('counts a category that is another category\'s parent as having one child', () => {
+    expect(categoryUsage(categories, [], [], []).get('parent')?.childCount).toBe(1);
   });
 
-  it('leaves an unreferenced category out of the set', () => {
-    expect(categoriesInUse(categories, [envelope('child')], [], []).has('lonely')).toBe(false);
+  it('leaves an unreferenced category out of the map entirely', () => {
+    expect(categoryUsage(categories, [envelope('child')], [], []).has('lonely')).toBe(false);
+  });
+
+  it('adds up multiple references of the same kind', () => {
+    expect(categoryUsage([], [envelope('cat-1'), envelope('cat-1')], [], []).get('cat-1')?.envelopeCount).toBe(2);
+  });
+});
+
+describe('describeCategoryUsage', () => {
+  it('lists only the non-zero kinds, pluralized correctly', () => {
+    expect(
+      describeCategoryUsage({ envelopeCount: 2, transactionCount: 1, recurringRuleCount: 0, childCount: 0 }),
+    ).toBe('2 envelopes, 1 transaction');
+  });
+
+  it('describes a single child category with correct pluralization', () => {
+    expect(
+      describeCategoryUsage({ envelopeCount: 0, transactionCount: 0, recurringRuleCount: 0, childCount: 1 }),
+    ).toBe('1 child category');
+  });
+
+  it('describes multiple child categories with correct pluralization', () => {
+    expect(
+      describeCategoryUsage({ envelopeCount: 0, transactionCount: 0, recurringRuleCount: 0, childCount: 2 }),
+    ).toBe('2 child categories');
   });
 });
 

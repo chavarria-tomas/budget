@@ -68,28 +68,54 @@ export async function renameCategory(db: BudgetDB, categoryId: string, newName: 
   await updateCategory(db, categoryId, { name: newName.trim() });
 }
 
+export interface CategoryUsage {
+  envelopeCount: number;
+  transactionCount: number;
+  recurringRuleCount: number;
+  childCount: number;
+}
+
 /**
- * Every category id referenced from somewhere else — an envelope (any period), a
- * transaction split, a recurring rule, or as another category's parent. Deleting one
- * of these outright would orphan that reference; reassigning or cascading those is a
- * bigger feature than this guard is meant to cover, so deletion is limited to
- * categories with nothing pointing at them at all.
+ * For every category referenced from somewhere else — an envelope (any period), a
+ * transaction split, a recurring rule, or as another category's parent — counts what's
+ * pointing at it, broken down by kind. Deleting one of these outright would orphan
+ * that reference; reassigning or cascading those is a bigger feature than this guard
+ * is meant to cover, so deletion is limited to categories with nothing pointing at
+ * them at all (absent from the returned map). The breakdown exists so the UI can say
+ * *why* a delete is blocked instead of just that it is.
  */
-export function categoriesInUse(
+export function categoryUsage(
   categories: Category[],
   envelopes: Envelope[],
   transactions: Transaction[],
   recurringRules: RecurringRule[],
-): Set<string> {
-  const inUse = new Set<string>();
-  for (const e of envelopes) inUse.add(e.categoryId);
-  for (const tx of transactions) for (const s of tx.splits) inUse.add(s.categoryId);
-  for (const r of recurringRules) inUse.add(r.categoryId);
-  for (const c of categories) if (c.parentCategoryId) inUse.add(c.parentCategoryId);
-  return inUse;
+): Map<string, CategoryUsage> {
+  const usage = new Map<string, CategoryUsage>();
+  function bump(categoryId: string, key: keyof CategoryUsage) {
+    const entry = usage.get(categoryId) ?? { envelopeCount: 0, transactionCount: 0, recurringRuleCount: 0, childCount: 0 };
+    entry[key] += 1;
+    usage.set(categoryId, entry);
+  }
+  for (const e of envelopes) bump(e.categoryId, 'envelopeCount');
+  for (const tx of transactions) for (const s of tx.splits) bump(s.categoryId, 'transactionCount');
+  for (const r of recurringRules) bump(r.categoryId, 'recurringRuleCount');
+  for (const c of categories) if (c.parentCategoryId) bump(c.parentCategoryId, 'childCount');
+  return usage;
 }
 
-/** Only ever call this once `categoriesInUse` confirms nothing references this category. */
+/** A human-readable reason a delete is blocked, e.g. "2 envelopes, 1 transaction". */
+export function describeCategoryUsage(usage: CategoryUsage): string {
+  const parts: string[] = [];
+  if (usage.envelopeCount > 0) parts.push(`${usage.envelopeCount} envelope${usage.envelopeCount === 1 ? '' : 's'}`);
+  if (usage.transactionCount > 0) parts.push(`${usage.transactionCount} transaction${usage.transactionCount === 1 ? '' : 's'}`);
+  if (usage.recurringRuleCount > 0) {
+    parts.push(`${usage.recurringRuleCount} recurring rule${usage.recurringRuleCount === 1 ? '' : 's'}`);
+  }
+  if (usage.childCount > 0) parts.push(`${usage.childCount} child categor${usage.childCount === 1 ? 'y' : 'ies'}`);
+  return parts.join(', ');
+}
+
+/** Only ever call this once `categoryUsage` confirms nothing references this category. */
 export async function deleteCategory(db: BudgetDB, categoryId: string): Promise<void> {
   await appendEvent(db, 'category', categoryId, 'delete', {});
 }

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { db } from '../../core/db';
-import { deleteCategory, moveCategoryInOrder } from './api';
+import { deleteCategory, describeCategoryUsage, moveCategoryInOrder, type CategoryUsage } from './api';
 import type { Category } from './types';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 
@@ -22,8 +22,8 @@ function compareBySortOrder(a: Category, b: Category): number {
 
 interface CategoryListProps {
   categories: Category[];
-  /** Every category id referenced by an envelope, transaction, recurring rule, or as another category's parent — see categoriesInUse. Delete is blocked for these. */
-  inUseIds: Set<string>;
+  /** What references each category (by id) — see categoryUsage. Delete is blocked, with a reason shown, for any category present here. */
+  usageById: Map<string, CategoryUsage>;
   onEdit: (category: Category) => void;
   editingCategoryId?: string;
   editForm?: ReactNode;
@@ -35,7 +35,7 @@ interface CategoryListProps {
  * currently in view. This is the only place a bare category with neither shows up at
  * all, and the only place any category can be deleted outright.
  */
-export default function CategoryList({ categories, inUseIds, onEdit, editingCategoryId, editForm }: CategoryListProps) {
+export default function CategoryList({ categories, usageById, onEdit, editingCategoryId, editForm }: CategoryListProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | undefined>(undefined);
 
   if (categories.length === 0) {
@@ -67,7 +67,8 @@ export default function CategoryList({ categories, inUseIds, onEdit, editingCate
         </div>
       );
     }
-    const locked = inUseIds.has(category.id);
+    const usage = usageById.get(category.id);
+    const reason = usage ? describeCategoryUsage(usage) : undefined;
     return (
       <div className="envelope-row envelope-card" key={category.id}>
         <div className="top-line">
@@ -86,14 +87,18 @@ export default function CategoryList({ categories, inUseIds, onEdit, editingCate
             </button>
             <button
               type="button"
-              disabled={locked}
-              title={locked ? 'In use by an envelope, transaction, recurring rule, or child category' : undefined}
+              disabled={reason !== undefined}
+              title={reason ? `In use by ${reason} — can't delete` : undefined}
               onClick={() => setPendingDelete({ id: category.id, name: category.name })}
             >
               Delete
             </button>
           </span>
         </div>
+        {/* A hover title alone isn't discoverable on a touch device — this is a PWA
+            meant to work on mobile, so the reason also shows up visibly whenever a
+            delete is blocked. */}
+        {reason && <div className="sub hint">In use by {reason} — can't delete</div>}
       </div>
     );
   }
