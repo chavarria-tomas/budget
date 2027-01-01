@@ -156,6 +156,11 @@ export default function EnvelopeList({
             {renderEditCategoryButton(category)}
           </span>
         </div>
+        {!readOnly && onAddEnvelope && (
+          <button type="button" className="secondary-link" onClick={() => onAddEnvelope(category)}>
+            + Add envelope to {category.name}
+          </button>
+        )}
       </div>
     );
   }

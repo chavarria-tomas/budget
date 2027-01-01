@@ -5,6 +5,9 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Added:** A category with no envelopes yet now also shows the "+ Add envelope to
+  {category}" shortcut, same as an expanded category with some already in it.
+
 - **Changed:** What-if scenarios are now Longevity comparisons instead of Coast-FIRE
   ones — each scenario can override annual spend, end date, assumed return, or
   volatility, and everything left blank falls back to what's set above it.
