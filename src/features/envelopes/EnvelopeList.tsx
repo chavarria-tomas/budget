@@ -80,15 +80,34 @@ export default function EnvelopeList({
 
   const categoryById = new Map(categories.map((c) => [c.id, c]));
 
+  // Every caller of these two sits inside a clickable, foldable heading row now
+  // (stopPropagation keeps a button press from also toggling the fold) — harmless
+  // on the one caller (the empty-category placeholder) that isn't clickable itself.
   function renderMoveButtons(moveCtx?: MoveContext) {
     return (
       !readOnly &&
       moveCtx && (
         <span className="move-buttons">
-          <button type="button" aria-label="Move up" disabled={!moveCtx.onMoveUp} onClick={moveCtx.onMoveUp}>
+          <button
+            type="button"
+            aria-label="Move up"
+            disabled={!moveCtx.onMoveUp}
+            onClick={(e) => {
+              e.stopPropagation();
+              moveCtx.onMoveUp?.();
+            }}
+          >
             ▲
           </button>
-          <button type="button" aria-label="Move down" disabled={!moveCtx.onMoveDown} onClick={moveCtx.onMoveDown}>
+          <button
+            type="button"
+            aria-label="Move down"
+            disabled={!moveCtx.onMoveDown}
+            onClick={(e) => {
+              e.stopPropagation();
+              moveCtx.onMoveDown?.();
+            }}
+          >
             ▼
           </button>
         </span>
@@ -100,7 +119,13 @@ export default function EnvelopeList({
     return (
       !readOnly &&
       onEditCategory && (
-        <button type="button" onClick={() => onEditCategory(category)}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onEditCategory(category);
+          }}
+        >
           Edit
         </button>
       )
@@ -291,43 +316,8 @@ export default function EnvelopeList({
             <span className="badge">
               {members.length} envelope{members.length === 1 ? '' : 's'}
             </span>
-            {!readOnly && moveCtx && (
-              <span className="move-buttons">
-                <button
-                  type="button"
-                  aria-label="Move up"
-                  disabled={!moveCtx.onMoveUp}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    moveCtx.onMoveUp?.();
-                  }}
-                >
-                  ▲
-                </button>
-                <button
-                  type="button"
-                  aria-label="Move down"
-                  disabled={!moveCtx.onMoveDown}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    moveCtx.onMoveDown?.();
-                  }}
-                >
-                  ▼
-                </button>
-              </span>
-            )}
-            {!readOnly && onEditCategory && category && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onEditCategory(category);
-                }}
-              >
-                Edit
-              </button>
-            )}
+            {renderMoveButtons(moveCtx)}
+            {category && renderEditCategoryButton(category)}
           </span>
           <span className="tabular">
             {money(totalSpent)} / {money(totalBudgeted)}
@@ -407,19 +397,43 @@ export default function EnvelopeList({
     }
     // Same aggregate-spend treatment as an individual envelope row (amount + bar) —
     // just summed across every envelope in the category, so the category's own total
-    // is visible at a glance without opening each envelope underneath it.
+    // is visible at a glance without opening each envelope underneath it. The heading
+    // itself is always shown and always named (that's the fix for "not grouped under
+    // it"); only the envelope rows beneath it fold away, same as a category with
+    // sub-categories already does — editing one of them forces this open regardless.
     const totalBudgeted = envelopes.reduce((sum, c) => sum + c.envelope.budgeted, 0);
     const totalSpent = envelopes.reduce((sum, c) => sum + c.spent, 0);
     const spendRatio = totalBudgeted > 0 ? totalSpent / totalBudgeted : totalSpent > 0 ? 1 : 0;
     const barRatio = Math.min(1, Math.max(0, spendRatio));
     const barColor = spendRatio > 1 ? 'var(--negative)' : 'var(--positive)';
+    const expanded =
+      expandedGroupIds.has(category.id) ||
+      (editingEnvelopeId !== undefined && envelopes.some((c) => c.envelope.id === editingEnvelopeId));
 
     return (
       <div>
-        <div className="category-heading">
+        <div
+          className={`envelope-row${readOnly ? '' : ' envelope-card'} envelope-group-toggle`}
+          role="button"
+          tabIndex={0}
+          aria-expanded={expanded}
+          onClick={() => toggleGroup(category.id)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              toggleGroup(category.id);
+            }
+          }}
+        >
           <div className="top-line">
             <span className="cat-name">
+              <span className="disclosure-caret" aria-hidden="true">
+                {expanded ? '▾' : '▸'}
+              </span>{' '}
               {category.name}
+              <span className="badge">
+                {envelopes.length} envelope{envelopes.length === 1 ? '' : 's'}
+              </span>
               {renderMoveButtons(moveCtx)}
               {renderEditCategoryButton(category)}
             </span>
@@ -431,11 +445,13 @@ export default function EnvelopeList({
             <div className="bar-fill" style={{ width: `${barRatio * 100}%`, background: barColor }} />
           </div>
         </div>
-        <div className="envelope-group">
-          {envelopes.map((c) => (
-            <div key={c.envelope.id}>{renderRow(c)}</div>
-          ))}
-        </div>
+        {expanded && (
+          <div className="envelope-group">
+            {envelopes.map((c) => (
+              <div key={c.envelope.id}>{renderRow(c)}</div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
@@ -468,11 +484,11 @@ export default function EnvelopeList({
           onMoveDown: index < units.length - 1 ? () => moveTopLevel(unit.id, 'down') : undefined,
         };
 
-        // A category with no sub-categories of its own always renders flat — named,
-        // with every envelope inside it listed underneath — rather than collapsing
-        // behind a toggle. Only a category that itself groups other categories earns
-        // the expandable group header below, since that's real nested structure worth
-        // hiding by default.
+        // A category with no sub-categories of its own renders its own foldable
+        // heading (renderCategoryEnvelopes handles the toggle itself). A category
+        // that groups other categories instead gets the combined group header below,
+        // whose own fold covers its children too — each child then folds
+        // independently within that, via the same renderCategoryEnvelopes.
         if (unit.children.length === 0) {
           const category = categoryById.get(unit.id);
           return (

@@ -5,6 +5,10 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Fixed:** Categories can fold again — each one's heading (always shown, with its
+  aggregate total) now collapses and expands its envelope list with a click, same as
+  before; a prior fix that kept the category name from disappearing for small
+  categories had accidentally turned off folding for them entirely.
 - **Added:** A category's heading in the Envelopes list now shows its aggregate spent
   / budgeted total and a progress bar — summed across every envelope inside it — the
   same visual treatment an individual envelope row already gets.
