@@ -5,6 +5,12 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Fixed:** Connecting sync to an existing Google Sheet (one this app never created)
+  now always creates its Overview tab right away, same as a brand-new spreadsheet
+  already did. Previously only the Events tab was guaranteed — Overview depended on
+  a background write that silently failed against a tab that didn't exist yet, so it
+  could simply never appear with nothing saying why.
+
 - **Changed:** Categories are flat again — a category can no longer be grouped under
   another one. Every category holds its own envelopes directly and folds/unfolds them
   with a click, the same as before; only the "Group under" option (one level of

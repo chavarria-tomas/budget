@@ -119,10 +119,13 @@ export async function loadConnectionState(db: BudgetDB): Promise<void> {
 async function finishConnecting(db: BudgetDB, token: string, spreadsheetId: string, title: string): Promise<void> {
   // connectNew's spreadsheet always has these already; connectExisting's might be a
   // plain blank sheet someone picked that was never touched by this app, where
-  // reading a range on a tab that doesn't exist yet would otherwise 400, and where a
-  // first push with no header row already in place would silently corrupt row 1's
-  // "row 2 onward is real data" assumption every pull depends on.
+  // reading/writing a range on a tab that doesn't exist yet would otherwise 400 — for
+  // Overview that 400 is silently swallowed by syncNow's best-effort try/catch below,
+  // so without this the tab would just never appear, with nothing telling the user
+  // why. A first push with no header row already in place would also silently
+  // corrupt row 1's "row 2 onward is real data" assumption every pull depends on.
   await ensureSheetExists(token, spreadsheetId, 'Events');
+  await ensureSheetExists(token, spreadsheetId, 'Overview');
   await ensureEventsHeader(token, spreadsheetId);
   const remoteIds = await listRemoteEventIds(token, spreadsheetId);
   await db.events.toCollection().modify((event) => {

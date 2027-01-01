@@ -103,6 +103,17 @@ describe('connectExisting', () => {
     expect(sheetsClient.ensureSheetExists).toHaveBeenCalledWith('token-abc', 'sheet-blank', 'Events');
     expect(sheetsClient.ensureEventsHeader).toHaveBeenCalledWith('token-abc', 'sheet-blank');
   });
+
+  // Without this, a blank spreadsheet's Overview tab would only ever get created as a
+  // side effect of regenerateOverview's first successful write — which 400s (and is
+  // silently swallowed) against a tab that doesn't exist yet, and which doesn't even
+  // run unless this sync actually pushed or pulled something. Explicitly creating the
+  // tab here means it exists right away, matching what connectNew's spreadsheet
+  // already has from the start.
+  it('makes sure the Overview tab exists too, even on a completely blank spreadsheet', async () => {
+    await connectExisting(db, 'sheet-blank');
+    expect(sheetsClient.ensureSheetExists).toHaveBeenCalledWith('token-abc', 'sheet-blank', 'Overview');
+  });
 });
 
 describe('reconciling local sync state against what the spreadsheet actually has', () => {
