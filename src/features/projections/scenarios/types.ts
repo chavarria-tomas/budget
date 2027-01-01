@@ -6,4 +6,6 @@ export interface Scenario {
   withdrawalStrategy: WithdrawalStrategy;
   customWithdrawalRate?: number;
   retirementDate?: string;
+  /** Manual display order (see moveScenarioInOrder) — unset until the user first reorders, falls back to name order until then. */
+  sortOrder?: number;
 }
