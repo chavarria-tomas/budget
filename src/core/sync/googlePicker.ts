@@ -91,10 +91,17 @@ export interface PickedFolder {
  * an existing spreadsheet does — browsing is not limited to folders the app already
  * created. Resolves to null if the user cancels (meaning: use Drive's top level).
  *
- * `setIncludeFolders(true)` is required alongside `setSelectFolderEnabled(true)` — without
- * it, a folder the user clicks is only ever navigated into, never itself selectable, so
- * the Picker keeps waiting for a file pick that can never come. (A `setMimeTypes` filter
- * was tried here first and caused exactly that: it suppressed folder selection entirely.)
+ * Google's own reference docs for DocsView don't spell out the exact combination that
+ * makes a folder itself pickable (confirmed by reading them directly) — this combines
+ * every folder-related flag they document: `setIncludeFolders(true)` (without it,
+ * folders aren't listed as items at all per the docs), `setMimeTypes(...folder)`
+ * (restricts what's selectable to folders), `setSelectFolderEnabled(true)` (lets a
+ * folder be the selection instead of only ever being navigated into), and
+ * `setParent('root')` (starts the browser at My Drive, not some other default tab).
+ * If a folder still can't be selected after this, the flag this needs simply isn't
+ * publicly documented — the fallback is to drop this feature and let the user move
+ * the auto-created "Budget App" folder themselves afterward, directly in Drive's own
+ * UI (which has no scope restrictions at all, since it's the user's own session).
  */
 export async function pickFolder(accessToken: string): Promise<PickedFolder | null> {
   if (!PICKER_API_KEY) {
@@ -106,7 +113,11 @@ export async function pickFolder(accessToken: string): Promise<PickedFolder | nu
   const picker = window.google!.picker!;
 
   return new Promise((resolve) => {
-    const view = new picker.DocsView(picker.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true);
+    const view = new picker.DocsView(picker.ViewId.FOLDERS)
+      .setParent('root')
+      .setIncludeFolders(true)
+      .setMimeTypes('application/vnd.google-apps.folder')
+      .setSelectFolderEnabled(true);
     const instance = new picker.PickerBuilder()
       .addView(view)
       .setOAuthToken(accessToken)

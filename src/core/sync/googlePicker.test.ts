@@ -13,6 +13,7 @@ function installFakeWindow(pickedDoc: { id: string; name?: string } | null) {
     setMimeTypes = vi.fn().mockReturnThis();
     setIncludeFolders = vi.fn().mockReturnThis();
     setSelectFolderEnabled = vi.fn().mockReturnThis();
+    setParent = vi.fn().mockReturnThis();
   }
 
   class FakePickerBuilder {

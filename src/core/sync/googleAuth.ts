@@ -22,6 +22,7 @@ interface PickerView {
   setMimeTypes(mimeTypes: string): PickerView;
   setIncludeFolders(includeFolders: boolean): PickerView;
   setSelectFolderEnabled(enabled: boolean): PickerView;
+  setParent(parentId: string): PickerView;
 }
 
 interface PickerResponse {

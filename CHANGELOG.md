@@ -11,9 +11,13 @@ history for full implementation detail.
   location…" option in Settings lets you pick where that folder itself gets
   created, the first time — it's ignored afterward since the folder then
   already exists.
-- **Fixed:** The "Choose a folder location…" picker wouldn't let a folder itself be
-  selected — clicking one only ever navigated inside it, waiting forever for a file
-  pick that could never come.
+- **Fixed:** The "Choose a folder location…" picker still wouldn't let a folder
+  itself be selected after the first attempted fix. Now combines every
+  folder-related Picker flag Google documents (`setIncludeFolders`,
+  `setMimeTypes`, `setSelectFolderEnabled`, `setParent('root')`) — Google's own
+  reference docs don't spell out the exact required combination, so if this
+  still doesn't work the plan is to drop the picker and let the "Budget App"
+  folder be moved by hand in Drive afterward instead.
 - **Added:** A "Danger zone" section in Settings can now permanently delete all
   transaction history in one confirmed action, while leaving envelopes, categories,
   accounts, and recurring rules untouched — useful for starting to track in earnest
