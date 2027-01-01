@@ -5,6 +5,14 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Fixed:** Creating a new period's envelope for an already-categorized child
+  category (e.g. budgeting "Rent" again next month, grouped under "Home") silently
+  detached it from its parent unless you re-picked "Home" in the "Group under" field
+  every single time — the field always started blank for a new envelope regardless of
+  the category's actual current parent. Surfaced as the new "Manage categories" list
+  showing a child as a top-level category on its own; the real bug predates that list
+  and affected the main Envelopes page's grouping too. The field now correctly shows
+  the existing parent the moment a typed/picked category name matches one.
 - **Added:** A "Manage categories" section at the bottom of the Envelopes page lists
   every category (including ones with no envelope or children yet, which otherwise
   never showed up anywhere) and lets you create, rename, reparent, reorder, or delete

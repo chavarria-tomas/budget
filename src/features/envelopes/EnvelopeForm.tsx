@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import CategoryPicker from '../categories/CategoryPicker';
@@ -49,6 +49,23 @@ export default function EnvelopeForm({
   const [parentCategoryId, setParentCategoryId] = useState(
     editing ? (categories.find((c) => c.id === editing.categoryId)?.parentCategoryId ?? '') : '',
   );
+  // When creating a brand-new envelope (not editing), `categoryName` starts blank —
+  // there's nothing to seed `parentCategoryId` from at mount. But the moment it's
+  // typed/picked to match an EXISTING category, the "Group under" field must reflect
+  // that category's real current parent, not stay stuck at '' — otherwise submitting
+  // unconditionally writes parentCategoryId: undefined below, silently detaching an
+  // already-parented category the instant you add another period's envelope for it
+  // without re-picking its parent by hand. Gated on the name actually changing (not
+  // on `categories` by reference, which the parent re-creates every render) so it
+  // only overwrites a manual dropdown choice in response to the name changing, not
+  // on unrelated re-renders.
+  const lastSyncedCategoryNameRef = useRef(categoryName);
+  useEffect(() => {
+    if (editing || categoryName === lastSyncedCategoryNameRef.current) return;
+    lastSyncedCategoryNameRef.current = categoryName;
+    const match = categories.find((c) => c.name.trim().toLowerCase() === categoryName.trim().toLowerCase());
+    setParentCategoryId(match?.parentCategoryId && match.parentCategoryId !== match.id ? match.parentCategoryId : '');
+  }, [categoryName, categories, editing]);
   // Only offered when creating a new envelope — an existing envelope's category may
   // already have any number of recurring rules tied to it, so there's no single rule
   // to "sync" here, and re-offering this on every edit would just invite duplicates.
