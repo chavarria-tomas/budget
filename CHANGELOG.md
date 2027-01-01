@@ -10,6 +10,11 @@ history for full implementation detail.
   already did. Previously only the Events tab was guaranteed — Overview depended on
   a background write that silently failed against a tab that didn't exist yet, so it
   could simply never appear with nothing saying why.
+- **Fixed:** That same Overview tab is now also always populated right after
+  connecting — previously, if the spreadsheet's Events tab already exactly matched
+  local data (nothing to push or pull), Overview would stay empty indefinitely, since
+  populating it only happened as a side effect of a sync that actually changed
+  something.
 
 - **Changed:** Categories are flat again — a category can no longer be grouped under
   another one. Every category holds its own envelopes directly and folds/unfolds them

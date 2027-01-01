@@ -137,6 +137,16 @@ async function finishConnecting(db: BudgetDB, token: string, spreadsheetId: stri
   ]);
   setStatus({ connected: true, spreadsheetId, spreadsheetTitle: title, syncing: false, needsReconnect: false });
   await syncNow(db, { interactive: false });
+  // syncNow only regenerates Overview when its own push/pull actually changed
+  // something — reconnecting to a spreadsheet that already exactly matches local data
+  // (pushed 0, pulled 0) would otherwise leave a freshly-created, still-empty Overview
+  // tab empty forever. Always regenerate once here, unconditionally, right after
+  // connecting.
+  try {
+    await regenerateOverview(db, token, spreadsheetId);
+  } catch {
+    // intentionally ignored — same best-effort treatment as syncNow's own attempt
+  }
 }
 
 /**

@@ -14,6 +14,7 @@ import {
 import * as googleAuth from './googleAuth';
 import * as sheetsClient from './sheetsClient';
 import * as driveClient from './driveClient';
+import * as overviewSheet from './overviewSheet';
 import * as backupEngine from '../backup/backupEngine';
 
 vi.mock('./googleAuth', () => ({
@@ -31,6 +32,9 @@ vi.mock('./sheetsClient', () => ({
 }));
 vi.mock('./driveClient', () => ({
   moveIntoAppFolder: vi.fn(),
+}));
+vi.mock('./overviewSheet', () => ({
+  regenerateOverview: vi.fn(),
 }));
 vi.mock('../backup/backupEngine', () => ({
   shouldRunWeeklyBackup: vi.fn(),
@@ -52,6 +56,7 @@ beforeEach(() => {
   vi.mocked(sheetsClient.ensureSheetExists).mockReset().mockResolvedValue(undefined);
   vi.mocked(sheetsClient.ensureEventsHeader).mockReset().mockResolvedValue(undefined);
   vi.mocked(driveClient.moveIntoAppFolder).mockReset().mockResolvedValue(undefined);
+  vi.mocked(overviewSheet.regenerateOverview).mockReset().mockResolvedValue(undefined);
   vi.mocked(backupEngine.shouldRunWeeklyBackup).mockReset().mockResolvedValue(false);
   vi.mocked(backupEngine.runWeeklyBackup)
     .mockReset()
@@ -113,6 +118,15 @@ describe('connectExisting', () => {
   it('makes sure the Overview tab exists too, even on a completely blank spreadsheet', async () => {
     await connectExisting(db, 'sheet-blank');
     expect(sheetsClient.ensureSheetExists).toHaveBeenCalledWith('token-abc', 'sheet-blank', 'Overview');
+  });
+
+  // syncNow's own regenerateOverview call is conditional on this connect's push/pull
+  // actually having changed something — but reconnecting to a spreadsheet whose
+  // Events tab already exactly matches local data pushes and pulls nothing, which
+  // would otherwise leave a freshly-created Overview tab empty forever.
+  it('populates the Overview tab even when nothing needed pushing or pulling', async () => {
+    await connectExisting(db, 'sheet-blank');
+    expect(overviewSheet.regenerateOverview).toHaveBeenCalledWith(db, 'token-abc', 'sheet-blank');
   });
 });
 
