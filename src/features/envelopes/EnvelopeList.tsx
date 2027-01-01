@@ -30,11 +30,16 @@ interface EnvelopeListProps {
   categories: Category[];
   spentHistoryBySeriesId: Map<string, number[]>;
   onEdit?: (envelope: Envelope) => void;
+  /** Categories are named here too (their own heading, never just implied by an envelope's row) — this is what opens CategoryForm, in place of a separate "manage categories" list. */
+  onEditCategory?: (category: Category) => void;
   /** Hides edit/delete actions — for read-only contexts like the Overview page. */
   readOnly?: boolean;
   /** The envelope currently being edited — its edit form renders inline right below this row instead of at the bottom of the list. */
   editingEnvelopeId?: string;
   editForm?: ReactNode;
+  /** The category currently being edited — its edit form renders inline in place of that category's heading. */
+  editingCategoryId?: string;
+  categoryEditForm?: ReactNode;
 }
 
 function money(n: number): string {
@@ -47,9 +52,12 @@ export default function EnvelopeList({
   categories,
   spentHistoryBySeriesId,
   onEdit,
+  onEditCategory,
   readOnly = false,
   editingEnvelopeId,
   editForm,
+  editingCategoryId,
+  categoryEditForm,
 }: EnvelopeListProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
   // Collapsed by default — a category with several envelopes (or children) shows just
@@ -88,11 +96,29 @@ export default function EnvelopeList({
     );
   }
 
+  function renderEditCategoryButton(category: Category) {
+    return (
+      !readOnly &&
+      onEditCategory && (
+        <button type="button" onClick={() => onEditCategory(category)}>
+          Edit
+        </button>
+      )
+    );
+  }
+
   // A category with no envelope at all still belongs in its usual spot in the list
   // (not hidden, not shunted elsewhere) — just with nothing to show but that it's
-  // empty. No edit/delete actions here: those are category mutations, and this is an
-  // envelope list, not a category one.
+  // empty. Still editable/deletable here (via onEditCategory) — an empty category is
+  // exactly when a user is most likely to want to remove it.
   function renderNoEnvelopeRow(category: Category, moveCtx?: MoveContext) {
+    if (categoryEditForm && category.id === editingCategoryId) {
+      return (
+        <div className="envelope-row envelope-card envelope-row-editing" key={category.id}>
+          {categoryEditForm}
+        </div>
+      );
+    }
     return (
       <div className={`envelope-row${readOnly ? '' : ' envelope-card'}`} key={category.id}>
         <div className="top-line">
@@ -100,13 +126,16 @@ export default function EnvelopeList({
             {category.name}
             <span className="badge">no envelopes in this category yet</span>
           </span>
-          {!readOnly && moveCtx && <span className="actions">{renderMoveButtons(moveCtx)}</span>}
+          <span className="actions">
+            {renderMoveButtons(moveCtx)}
+            {renderEditCategoryButton(category)}
+          </span>
         </div>
       </div>
     );
   }
 
-  function renderRow({ envelope, spent, rolloverIn, remaining }: EnvelopeComputed, moveCtx?: MoveContext) {
+  function renderRow({ envelope, spent, rolloverIn, remaining }: EnvelopeComputed) {
     // Editing replaces this row's content with the form in place, inside the same
     // card, rather than opening a second box stacked below it.
     if (editForm && envelope.id === editingEnvelopeId) {
@@ -122,10 +151,8 @@ export default function EnvelopeList({
     // spending, not to measure it against a target. A $0 denominator would otherwise
     // read as "100%+ over budget" the moment anything is spent, which isn't meant.
     const isUnbudgeted = !target && envelope.budgeted === 0;
-    const moveButtons = renderMoveButtons(moveCtx);
     const actions = !readOnly && onEdit && (
       <span className="actions">
-        {moveButtons}
         <button type="button" onClick={() => onEdit(envelope)}>
           Edit
         </button>
@@ -229,6 +256,11 @@ export default function EnvelopeList({
   }
 
   function renderGroupSummary(unit: EnvelopeGroupUnit, expanded: boolean, moveCtx?: MoveContext) {
+    const category = categoryById.get(unit.id);
+    if (category && categoryEditForm && category.id === editingCategoryId) {
+      return <div className="envelope-row envelope-card envelope-row-editing">{categoryEditForm}</div>;
+    }
+
     const members = [...unit.envelopes, ...unit.children.flatMap((c) => c.envelopes)];
     const totalBudgeted = members.reduce((sum, c) => sum + c.envelope.budgeted, 0);
     const totalSpent = members.reduce((sum, c) => sum + c.spent, 0);
@@ -284,6 +316,17 @@ export default function EnvelopeList({
                   ▼
                 </button>
               </span>
+            )}
+            {!readOnly && onEditCategory && category && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEditCategory(category);
+                }}
+              >
+                Edit
+              </button>
             )}
           </span>
           <span className="tabular">
@@ -345,18 +388,37 @@ export default function EnvelopeList({
     await moveCategoryInOrder(db, categoryId, direction, siblingIds);
   }
 
-  // A category (or child category) with no children of its own flattens to a single
-  // row when it has at most one envelope — the common case, and the same shape this
-  // list has always shown. Only 2+ envelopes, or the presence of child categories,
-  // earns the expandable group header.
+  // The category is always named here — even with exactly one envelope inside it —
+  // so which category an envelope belongs to is never invisible. Only a genuinely
+  // empty category (no envelopes at all) skips straight to the placeholder row.
   function renderCategoryEnvelopes(category: Category, envelopes: EnvelopeComputed[], moveCtx?: MoveContext) {
     if (envelopes.length === 0) return renderNoEnvelopeRow(category, moveCtx);
-    if (envelopes.length === 1) return renderRow(envelopes[0], moveCtx);
+    if (categoryEditForm && category.id === editingCategoryId) {
+      return (
+        <div>
+          <div className="envelope-row envelope-card envelope-row-editing">{categoryEditForm}</div>
+          <div className="envelope-group">
+            {envelopes.map((c) => (
+              <div key={c.envelope.id}>{renderRow(c)}</div>
+            ))}
+          </div>
+        </div>
+      );
+    }
     return (
       <div>
-        {envelopes.map((c) => (
-          <div key={c.envelope.id}>{renderRow(c)}</div>
-        ))}
+        <div className="category-heading">
+          <span className="cat-name">{category.name}</span>
+          <span className="actions">
+            {renderMoveButtons(moveCtx)}
+            {renderEditCategoryButton(category)}
+          </span>
+        </div>
+        <div className="envelope-group">
+          {envelopes.map((c) => (
+            <div key={c.envelope.id}>{renderRow(c)}</div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -389,19 +451,27 @@ export default function EnvelopeList({
           onMoveDown: index < units.length - 1 ? () => moveTopLevel(unit.id, 'down') : undefined,
         };
 
-        if (unit.children.length === 0 && unit.envelopes.length <= 1) {
+        // A category with no sub-categories of its own always renders flat — named,
+        // with every envelope inside it listed underneath — rather than collapsing
+        // behind a toggle. Only a category that itself groups other categories earns
+        // the expandable group header below, since that's real nested structure worth
+        // hiding by default.
+        if (unit.children.length === 0) {
           const category = categoryById.get(unit.id);
           return (
             <div key={unit.id}>{category && renderCategoryEnvelopes(category, unit.envelopes, topLevelMoveCtx)}</div>
           );
         }
 
-        // Editing a member of a collapsed group forces it open, so the inline edit
-        // form (rendered by renderRow itself) is never hidden behind the toggle.
+        // Editing a member of a collapsed group — an envelope, this category itself,
+        // or one of its children — forces it open, so the inline edit form is never
+        // hidden behind the toggle.
         const editingWithinGroup =
-          editingEnvelopeId !== undefined &&
-          (unit.envelopes.some((c) => c.envelope.id === editingEnvelopeId) ||
-            unit.children.some((c) => c.envelopes.some((e) => e.envelope.id === editingEnvelopeId)));
+          (editingEnvelopeId !== undefined &&
+            (unit.envelopes.some((c) => c.envelope.id === editingEnvelopeId) ||
+              unit.children.some((c) => c.envelopes.some((e) => e.envelope.id === editingEnvelopeId)))) ||
+          (editingCategoryId !== undefined &&
+            (editingCategoryId === unit.id || unit.children.some((c) => c.category.id === editingCategoryId)));
         const expanded = expandedGroupIds.has(unit.id) || editingWithinGroup;
         const childIds = unit.children.map((c) => c.category.id);
 
@@ -409,14 +479,19 @@ export default function EnvelopeList({
           <div key={unit.id}>
             {renderGroupSummary(unit, expanded, topLevelMoveCtx)}
             {/* The group's own envelopes sit outside the indented block below — they
-                belong directly to this category, not to one of its children. Shown
-                as a no-envelopes placeholder when there are none at all, rather than
-                silently showing nothing with no indicator. */}
-            {expanded && (
+                belong directly to this category, not to one of its children. A plain
+                hint stands in when there are none (not the full category-name
+                placeholder row — the group header right above already names and
+                edits this same category, so repeating both here would just look like
+                a second, confusing copy of the same row). */}
+            {expanded && unit.envelopes.length === 0 && (
+              <p className="hint">No envelopes directly in {unit.name} — only in its sub-categories.</p>
+            )}
+            {expanded && unit.envelopes.length > 0 && (
               <div className="envelope-group">
-                {unit.envelopes.length === 0
-                  ? renderNoEnvelopeRow(categoryById.get(unit.id)!)
-                  : unit.envelopes.map((c) => <div key={c.envelope.id}>{renderRow(c)}</div>)}
+                {unit.envelopes.map((c) => (
+                  <div key={c.envelope.id}>{renderRow(c)}</div>
+                ))}
               </div>
             )}
             {expanded && unit.children.length > 0 && (

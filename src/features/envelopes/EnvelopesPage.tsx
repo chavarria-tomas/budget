@@ -10,7 +10,6 @@ import { categoryUsage } from '../categories/api';
 import EnvelopeForm from './EnvelopeForm';
 import EnvelopeList from './EnvelopeList';
 import CategoryForm from '../categories/CategoryForm';
-import CategoryList from '../categories/CategoryList';
 import type { Envelope } from './types';
 import type { Category } from '../categories/types';
 
@@ -232,6 +231,9 @@ export default function EnvelopesPage() {
         onEdit={handleEdit}
         editingEnvelopeId={editing?.id}
         editForm={editing ? envelopeForm : undefined}
+        onEditCategory={handleEditCategory}
+        editingCategoryId={editingCategory?.id}
+        categoryEditForm={editingCategory ? categoryEditForm : undefined}
       />
 
       {!editing &&
@@ -251,17 +253,6 @@ export default function EnvelopesPage() {
         ))}
 
       {!editing && !editingCategory && showCategoryCreate && categoryCreateForm}
-
-      <details className="category-management">
-        <summary>Manage categories</summary>
-        <CategoryList
-          categories={categories ?? []}
-          usageById={categoryUsageById}
-          onEdit={handleEditCategory}
-          editingCategoryId={editingCategory?.id}
-          editForm={editingCategory ? categoryEditForm : undefined}
-        />
-      </details>
     </div>
   );
 }

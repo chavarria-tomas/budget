@@ -5,6 +5,12 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Changed:** A category is always shown as a named heading in the Envelopes list
+  again — even when it holds just one envelope — instead of disappearing into a bare
+  envelope row with no visible category. Editing and deleting a category now happens
+  right there too (an "Edit" button on the category's own heading), so the separate
+  "Manage categories" section is gone — it had become a pure duplicate of what's now
+  always on screen.
 - **Changed:** Envelopes now have their own name, separate from their category —
   a category is purely an organizational folder that can hold any number of named,
   budgeted envelopes (e.g. "Home" holding both "Rent" and "Utilities" as separate

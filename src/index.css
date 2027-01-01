@@ -467,24 +467,6 @@ select {
   margin-top: 0.75rem;
 }
 
-.category-management {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.75rem 1rem;
-  margin-top: 1.5rem;
-  background: var(--surface);
-}
-
-.category-management summary {
-  cursor: pointer;
-  color: var(--ink-muted);
-  font-size: 0.9rem;
-}
-
-.category-management > :not(summary) {
-  margin-top: 0.75rem;
-}
-
 .projection-summary {
   display: flex;
   gap: 2rem;
@@ -692,6 +674,21 @@ a.tile:hover {
   padding-left: 1rem;
   border-left: 2px solid var(--border);
   margin: 0.3rem 0 0.9rem;
+}
+
+/* Names the category a flat (no sub-categories) list of envelopes belongs to —
+   always shown, even for a single envelope, so the grouping is never invisible. */
+.category-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.3rem;
+}
+
+.category-heading .cat-name {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .envelope-child {
