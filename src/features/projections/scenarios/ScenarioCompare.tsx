@@ -2,14 +2,17 @@ import { useState } from 'react';
 import type { Scenario } from './types';
 import { deleteScenario, moveScenarioInOrder } from './api';
 import { db } from '../../../core/db';
-import { computeScenarioProjection } from '../retirement';
+import { computeScenarioLongevity } from '../longevity';
 import ConfirmDialog from '../../../ui/ConfirmDialog';
+import InfoTooltip from '../../../ui/InfoTooltip';
 
 interface ScenarioCompareProps {
   scenarios: Scenario[];
   currentPortfolio: number;
-  annualBurnRate: number;
-  assumedAnnualReturn: number;
+  defaultAnnualSpend: number;
+  defaultEndDate?: string;
+  defaultAssumedAnnualReturn: number;
+  defaultReturnVolatility: number;
   onEdit: (scenario: Scenario) => void;
 }
 
@@ -32,8 +35,10 @@ function compareBySortOrder(a: Scenario, b: Scenario): number {
 export default function ScenarioCompare({
   scenarios,
   currentPortfolio,
-  annualBurnRate,
-  assumedAnnualReturn,
+  defaultAnnualSpend,
+  defaultEndDate,
+  defaultAssumedAnnualReturn,
+  defaultReturnVolatility,
   onEdit,
 }: ScenarioCompareProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
@@ -44,8 +49,15 @@ export default function ScenarioCompare({
 
   const ordered = scenarios.slice().sort(compareBySortOrder);
   const orderedIds = ordered.map((s) => s.id);
-  const projections = ordered.map((s) =>
-    computeScenarioProjection(s, currentPortfolio, annualBurnRate, assumedAnnualReturn),
+  const rows = ordered.map((s) =>
+    computeScenarioLongevity(
+      s,
+      currentPortfolio,
+      defaultAnnualSpend,
+      defaultEndDate,
+      defaultAssumedAnnualReturn,
+      defaultReturnVolatility,
+    ),
   );
 
   return (
@@ -64,60 +76,77 @@ export default function ScenarioCompare({
         <tr>
           <th></th>
           <th>Scenario</th>
-          <th>Retirement date</th>
-          <th>Withdrawal rate</th>
-          <th>Projected portfolio</th>
-          <th>Annual withdrawal</th>
-          <th>Annual burn rate</th>
-          <th>Surplus / shortfall</th>
+          <th>End date</th>
+          <th>Annual spend</th>
+          <th>Projected balance</th>
+          <th>Likelihood</th>
+          <th>Median balance</th>
           <th></th>
         </tr>
       </thead>
       <tbody>
-        {projections.map((p, index) => (
-          <tr key={p.scenario.id}>
-            <td>
-              <span className="move-buttons">
-                <button
-                  type="button"
-                  aria-label="Move up"
-                  disabled={index === 0}
-                  onClick={() => moveScenarioInOrder(db, p.scenario.id, 'up', orderedIds)}
-                >
-                  ▲
+        {rows.map((r, index) => {
+          const hasCustomReturnOrVolatility =
+            r.scenario.assumedAnnualReturn !== undefined || r.scenario.returnVolatility !== undefined;
+          return (
+            <tr key={r.scenario.id}>
+              <td>
+                <span className="move-buttons">
+                  <button
+                    type="button"
+                    aria-label="Move up"
+                    disabled={index === 0}
+                    onClick={() => moveScenarioInOrder(db, r.scenario.id, 'up', orderedIds)}
+                  >
+                    ▲
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Move down"
+                    disabled={index === rows.length - 1}
+                    onClick={() => moveScenarioInOrder(db, r.scenario.id, 'down', orderedIds)}
+                  >
+                    ▼
+                  </button>
+                </span>
+              </td>
+              <td>
+                {r.scenario.name}
+                {hasCustomReturnOrVolatility && (
+                  <InfoTooltip
+                    text={`Custom assumed return ${(r.resolvedAssumedAnnualReturn * 100).toFixed(1)}% / volatility ${(r.resolvedReturnVolatility * 100).toFixed(1)}% for this scenario.`}
+                  />
+                )}
+              </td>
+              <td>{r.resolvedEndDate || '—'}</td>
+              <td>{money(r.resolvedAnnualSpend)}</td>
+              {r.projection ? (
+                <>
+                  <td>{money(r.projection.deterministicEndingBalance)}</td>
+                  <td>{(r.projection.successProbability * 100).toFixed(0)}%</td>
+                  <td>{money(r.projection.medianEndingBalance)}</td>
+                </>
+              ) : (
+                <td colSpan={3} className="hint">
+                  Set an end date (above or on this scenario) to see a projection.
+                </td>
+              )}
+              <td>
+                <button type="button" onClick={() => onEdit(r.scenario)}>
+                  Edit
                 </button>
                 <button
                   type="button"
-                  aria-label="Move down"
-                  disabled={index === projections.length - 1}
-                  onClick={() => moveScenarioInOrder(db, p.scenario.id, 'down', orderedIds)}
+                  onClick={() => {
+                    setPendingDelete({ id: r.scenario.id, label: r.scenario.name });
+                  }}
                 >
-                  ▼
+                  Delete
                 </button>
-              </span>
-            </td>
-            <td>{p.scenario.name}</td>
-            <td>{p.scenario.retirementDate ?? 'today'}</td>
-            <td>{(p.withdrawalRate * 100).toFixed(1)}%</td>
-            <td>{money(p.projectedPortfolio)}</td>
-            <td>{money(p.annualWithdrawal)}</td>
-            <td>{money(p.annualBurnRate)}</td>
-            <td className={p.surplus < 0 ? 'amount-negative' : 'amount-positive'}>{money(p.surplus)}</td>
-            <td>
-              <button type="button" onClick={() => onEdit(p.scenario)}>
-                Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingDelete({ id: p.scenario.id, label: p.scenario.name });
-                }}
-              >
-                Delete
-              </button>
-            </td>
-          </tr>
-        ))}
+              </td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
     </>

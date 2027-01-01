@@ -1,16 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { db } from '../../../core/db';
 import { upsertScenario } from './api';
-import type { Scenario, WithdrawalStrategy } from './types';
-
-const STRATEGIES: { value: WithdrawalStrategy; label: string }[] = [
-  { value: 'preserve-capital', label: 'Preserve capital (3%)' },
-  { value: 'spend-down', label: 'Spend down (5%)' },
-  { value: 'custom', label: 'Custom rate' },
-];
+import type { Scenario } from './types';
 
 interface ScenarioFormProps {
   editing?: Scenario;
+  /** For placeholders only — shows what blank fields would currently resolve to. */
+  defaultAnnualSpend: number;
+  defaultEndDate?: string;
+  defaultAssumedAnnualReturn: number;
+  defaultReturnVolatility: number;
   onDone: () => void;
 }
 
@@ -20,13 +19,23 @@ function asPercentString(fraction: number): string {
   return String(Math.round(fraction * 100_000) / 1000);
 }
 
-export default function ScenarioForm({ editing, onDone }: ScenarioFormProps) {
+export default function ScenarioForm({
+  editing,
+  defaultAnnualSpend,
+  defaultEndDate,
+  defaultAssumedAnnualReturn,
+  defaultReturnVolatility,
+  onDone,
+}: ScenarioFormProps) {
   const [name, setName] = useState(editing?.name ?? '');
-  const [strategy, setStrategy] = useState<WithdrawalStrategy>(editing?.withdrawalStrategy ?? 'preserve-capital');
-  const [customRate, setCustomRate] = useState(
-    editing?.customWithdrawalRate ? asPercentString(editing.customWithdrawalRate) : '4',
+  const [annualSpend, setAnnualSpend] = useState(editing?.annualSpend !== undefined ? String(editing.annualSpend) : '');
+  const [endDate, setEndDate] = useState(editing?.endDate ?? '');
+  const [assumedAnnualReturn, setAssumedAnnualReturn] = useState(
+    editing?.assumedAnnualReturn !== undefined ? asPercentString(editing.assumedAnnualReturn) : '',
   );
-  const [retirementDate, setRetirementDate] = useState(editing?.retirementDate ?? '');
+  const [returnVolatility, setReturnVolatility] = useState(
+    editing?.returnVolatility !== undefined ? asPercentString(editing.returnVolatility) : '',
+  );
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
@@ -39,9 +48,10 @@ export default function ScenarioForm({ editing, onDone }: ScenarioFormProps) {
 
     await upsertScenario(db, editing?.id, {
       name: name.trim(),
-      withdrawalStrategy: strategy,
-      customWithdrawalRate: strategy === 'custom' ? Number(customRate) / 100 : undefined,
-      retirementDate: retirementDate || undefined,
+      annualSpend: annualSpend.trim() ? Number(annualSpend) : undefined,
+      endDate: endDate || undefined,
+      assumedAnnualReturn: assumedAnnualReturn.trim() ? Number(assumedAnnualReturn) / 100 : undefined,
+      returnVolatility: returnVolatility.trim() ? Number(returnVolatility) / 100 : undefined,
     });
     onDone();
   }
@@ -55,48 +65,55 @@ export default function ScenarioForm({ editing, onDone }: ScenarioFormProps) {
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Retire at 62"
+          placeholder="Retire sooner"
           required
         />
       </div>
 
+      <p className="hint">Leave any field below blank to use the value set above for this scenario.</p>
+
       <div className="field-row">
-        <label htmlFor="scenario-strategy">Withdrawal</label>
-        <select
-          id="scenario-strategy"
-          value={strategy}
-          onChange={(e) => setStrategy(e.target.value as WithdrawalStrategy)}
-        >
-          {STRATEGIES.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-        {strategy === 'custom' && (
-          <>
-            <input
-              type="number"
-              step="0.1"
-              min="0"
-              value={customRate}
-              onChange={(e) => setCustomRate(e.target.value)}
-              className="interval-input"
-            />
-            <span className="hint">%</span>
-          </>
-        )}
+        <label htmlFor="scenario-annual-spend">Annual spend</label>
+        <input
+          id="scenario-annual-spend"
+          type="number"
+          step="100"
+          min="0"
+          value={annualSpend}
+          onChange={(e) => setAnnualSpend(e.target.value)}
+          placeholder={String(Math.round(defaultAnnualSpend))}
+        />
       </div>
 
       <div className="field-row">
-        <label htmlFor="scenario-date">Retirement date</label>
+        <label htmlFor="scenario-end-date">End date</label>
+        <input id="scenario-end-date" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+        <span className="hint">{defaultEndDate ? `blank = ${defaultEndDate}` : 'blank = none set above yet'}</span>
+      </div>
+
+      <div className="field-row">
+        <label htmlFor="scenario-return">Assumed annual return (%)</label>
         <input
-          id="scenario-date"
-          type="date"
-          value={retirementDate}
-          onChange={(e) => setRetirementDate(e.target.value)}
+          id="scenario-return"
+          type="number"
+          step="0.1"
+          value={assumedAnnualReturn}
+          onChange={(e) => setAssumedAnnualReturn(e.target.value)}
+          placeholder={asPercentString(defaultAssumedAnnualReturn)}
         />
-        <span className="hint">optional — omit to project against today</span>
+      </div>
+
+      <div className="field-row">
+        <label htmlFor="scenario-volatility">Return volatility (%)</label>
+        <input
+          id="scenario-volatility"
+          type="number"
+          step="0.1"
+          min="0"
+          value={returnVolatility}
+          onChange={(e) => setReturnVolatility(e.target.value)}
+          placeholder={asPercentString(defaultReturnVolatility)}
+        />
       </div>
 
       {error && <p className="form-error">{error}</p>}

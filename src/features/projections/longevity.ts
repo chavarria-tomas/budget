@@ -1,5 +1,6 @@
 import { todayISO } from '../../core/period';
 import { yearsBetween } from './dateMath';
+import type { Scenario } from './scenarios/types';
 
 // Deterministic PRNG (mulberry32) rather than Math.random — keeps the Monte Carlo
 // result stable across re-renders of the same inputs (no flicker as the user types
@@ -128,5 +129,53 @@ export function computeLongevityProjection(
     successProbability: successes / trials,
     medianEndingBalance: median(endingBalances),
     withdrawalRate,
+  };
+}
+
+export interface ScenarioLongevity {
+  scenario: Scenario;
+  resolvedAnnualSpend: number;
+  resolvedEndDate: string; // '' when neither the scenario nor the page default has one set
+  resolvedAssumedAnnualReturn: number;
+  resolvedReturnVolatility: number;
+  /** null when there's no end date to project against yet (see resolvedEndDate). */
+  projection: LongevityResult | null;
+}
+
+/**
+ * A saved scenario overrides any subset of the Longevity inputs — this resolves each
+ * one (scenario value, else the page's current default) and runs the same projection
+ * computeLongevityProjection does, so a what-ifs table can show several side by side.
+ */
+export function computeScenarioLongevity(
+  scenario: Scenario,
+  currentPortfolio: number,
+  defaultAnnualSpend: number,
+  defaultEndDate: string | undefined,
+  defaultAssumedAnnualReturn: number,
+  defaultReturnVolatility: number,
+  asOfDate: string = todayISO(),
+): ScenarioLongevity {
+  const resolvedAnnualSpend = scenario.annualSpend ?? defaultAnnualSpend;
+  const resolvedEndDate = scenario.endDate ?? defaultEndDate ?? '';
+  const resolvedAssumedAnnualReturn = scenario.assumedAnnualReturn ?? defaultAssumedAnnualReturn;
+  const resolvedReturnVolatility = scenario.returnVolatility ?? defaultReturnVolatility;
+
+  return {
+    scenario,
+    resolvedAnnualSpend,
+    resolvedEndDate,
+    resolvedAssumedAnnualReturn,
+    resolvedReturnVolatility,
+    projection: resolvedEndDate
+      ? computeLongevityProjection(
+          currentPortfolio,
+          resolvedAnnualSpend,
+          resolvedAssumedAnnualReturn,
+          resolvedReturnVolatility,
+          resolvedEndDate,
+          asOfDate,
+        )
+      : null,
   };
 }

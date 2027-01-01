@@ -5,6 +5,10 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Changed:** What-if scenarios are now Longevity comparisons instead of Coast-FIRE
+  ones — each scenario can override annual spend, end date, assumed return, or
+  volatility, and everything left blank falls back to what's set above it.
+
 - **Added:** The What-if scenarios section now explains what "withdrawal rate" and
   "surplus/shortfall" actually measure, and that there's no time horizon modeled
   there (that's what Longevity is for).

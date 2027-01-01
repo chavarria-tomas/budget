@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computeLongevityProjection } from './longevity';
+import { computeLongevityProjection, computeScenarioLongevity } from './longevity';
+import type { Scenario } from './scenarios/types';
 
 describe('computeLongevityProjection', () => {
   it('is stable across repeated calls with the same inputs (seeded, not wall-clock random)', () => {
@@ -39,5 +40,49 @@ describe('computeLongevityProjection', () => {
   it('reports the withdrawal rate as annual burn over current portfolio', () => {
     const result = computeLongevityProjection(2_000_000, 80_000, 0.07, 0.15, '2046-01-01', '2026-01-01');
     expect(result.withdrawalRate).toBeCloseTo(0.04);
+  });
+});
+
+describe('computeScenarioLongevity', () => {
+  const baseScenario: Scenario = { id: 's1', name: 'Baseline' };
+
+  it('falls back to every page default when the scenario overrides nothing', () => {
+    const result = computeScenarioLongevity(
+      baseScenario,
+      2_000_000,
+      40_000,
+      '2046-01-01',
+      0.07,
+      0.15,
+      '2026-01-01',
+    );
+    expect(result.resolvedAnnualSpend).toBe(40_000);
+    expect(result.resolvedEndDate).toBe('2046-01-01');
+    expect(result.resolvedAssumedAnnualReturn).toBe(0.07);
+    expect(result.resolvedReturnVolatility).toBe(0.15);
+    expect(result.projection).not.toBeNull();
+  });
+
+  it('overrides only the fields the scenario sets', () => {
+    const scenario: Scenario = { ...baseScenario, annualSpend: 60_000, endDate: '2056-01-01' };
+    const result = computeScenarioLongevity(scenario, 2_000_000, 40_000, '2046-01-01', 0.07, 0.15, '2026-01-01');
+    expect(result.resolvedAnnualSpend).toBe(60_000);
+    expect(result.resolvedEndDate).toBe('2056-01-01');
+    // Untouched fields still fall back to the page defaults.
+    expect(result.resolvedAssumedAnnualReturn).toBe(0.07);
+    expect(result.resolvedReturnVolatility).toBe(0.15);
+  });
+
+  it('returns a null projection when neither the scenario nor the page has an end date', () => {
+    const result = computeScenarioLongevity(baseScenario, 2_000_000, 40_000, undefined, 0.07, 0.15, '2026-01-01');
+    expect(result.resolvedEndDate).toBe('');
+    expect(result.projection).toBeNull();
+  });
+
+  it('a scenario end date is used even when the page has none', () => {
+    const scenario: Scenario = { ...baseScenario, endDate: '2046-01-01' };
+    const result = computeScenarioLongevity(scenario, 2_000_000, 40_000, undefined, 0.07, 0.15, '2026-01-01');
+    expect(result.resolvedEndDate).toBe('2046-01-01');
+    expect(result.projection).not.toBeNull();
   });
 });

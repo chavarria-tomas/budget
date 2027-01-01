@@ -181,21 +181,28 @@ export default function ProjectionsPage() {
 
       <h2>What-if scenarios</h2>
       <p className="hint">
-        Withdrawal rate is how much of the portfolio that strategy would let you draw each year — not how
-        aggressively you're spending. A higher rate unlocks a bigger withdrawal, narrowing a shortfall (or widening a
-        surplus) against today's spending. There's no duration here: the portfolio grows to the retirement date, then
-        the rate is assumed to hold forever — for whether the money actually lasts, see Longevity above.
+        Compare several Longevity projections side by side — each scenario can override the annual spend, end date,
+        assumed return, or volatility above; leave a field blank on a scenario to use the value set above for it.
       </p>
       <ScenarioCompare
         scenarios={scenarios ?? []}
         currentPortfolio={currentPortfolio}
-        annualBurnRate={annualBurnRate}
-        assumedAnnualReturn={assumptions.assumedAnnualReturn}
+        defaultAnnualSpend={annualBurnRate}
+        defaultEndDate={deathDate || undefined}
+        defaultAssumedAnnualReturn={assumptions.assumedAnnualReturn}
+        defaultReturnVolatility={assumptions.returnVolatility}
         onEdit={handleEdit}
       />
 
       {showForm ? (
-        <ScenarioForm editing={editing} onDone={handleDone} />
+        <ScenarioForm
+          editing={editing}
+          defaultAnnualSpend={annualBurnRate}
+          defaultEndDate={deathDate || undefined}
+          defaultAssumedAnnualReturn={assumptions.assumedAnnualReturn}
+          defaultReturnVolatility={assumptions.returnVolatility}
+          onDone={handleDone}
+        />
       ) : (
         <button type="button" onClick={() => setShowForm(true)}>
           Add scenario

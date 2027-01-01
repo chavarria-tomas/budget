@@ -1,12 +1,13 @@
 import type { BudgetDB } from '../../../core/db/schema';
 import { appendEvent } from '../../../core/events/append';
-import type { Scenario, WithdrawalStrategy } from './types';
+import type { Scenario } from './types';
 
 export interface ScenarioInput {
   name: string;
-  withdrawalStrategy: WithdrawalStrategy;
-  customWithdrawalRate?: number;
-  retirementDate?: string;
+  annualSpend?: number;
+  endDate?: string;
+  assumedAnnualReturn?: number;
+  returnVolatility?: number;
 }
 
 export async function upsertScenario(db: BudgetDB, id: string | undefined, input: ScenarioInput): Promise<void> {
@@ -17,9 +18,10 @@ export async function upsertScenario(db: BudgetDB, id: string | undefined, input
   const payload: Scenario = {
     id: scenarioId,
     name: input.name,
-    withdrawalStrategy: input.withdrawalStrategy,
-    customWithdrawalRate: input.withdrawalStrategy === 'custom' ? input.customWithdrawalRate : undefined,
-    retirementDate: input.retirementDate,
+    annualSpend: input.annualSpend,
+    endDate: input.endDate,
+    assumedAnnualReturn: input.assumedAnnualReturn,
+    returnVolatility: input.returnVolatility,
     sortOrder: existing?.sortOrder,
   };
   await appendEvent(db, 'scenario', scenarioId, id ? 'update' : 'create', payload);

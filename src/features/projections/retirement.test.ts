@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  withdrawalRateFor,
-  computeAnnualBurnRate,
-  computeCoastFire,
-  computeScenarioProjection,
-} from './retirement';
+import { computeAnnualBurnRate, computeCoastFire } from './retirement';
 import type { Transaction } from '../transactions/types';
-import type { Scenario } from './scenarios/types';
 
 function expense(date: string, amountUsd: number, isTransfer = false): Transaction {
   return {
@@ -22,18 +16,6 @@ function expense(date: string, amountUsd: number, isTransfer = false): Transacti
     needsConfirmation: false,
   };
 }
-
-describe('withdrawalRateFor', () => {
-  it('returns the fixed rate for preserve-capital and spend-down', () => {
-    expect(withdrawalRateFor({ withdrawalStrategy: 'preserve-capital' })).toBe(0.03);
-    expect(withdrawalRateFor({ withdrawalStrategy: 'spend-down' })).toBe(0.05);
-  });
-
-  it('uses the custom rate when provided, and a sane default otherwise', () => {
-    expect(withdrawalRateFor({ withdrawalStrategy: 'custom', customWithdrawalRate: 0.045 })).toBe(0.045);
-    expect(withdrawalRateFor({ withdrawalStrategy: 'custom' })).toBe(0.04);
-  });
-});
 
 describe('computeAnnualBurnRate', () => {
   it('annualizes spending from a full year of trailing history', () => {
@@ -97,35 +79,5 @@ describe('computeCoastFire', () => {
     const aggressive = computeCoastFire(100_000, 30_000, 0.05, 0.07, '2026-01-01');
     expect(aggressive.requiredPortfolio).toBeLessThan(conservative.requiredPortfolio);
     expect(aggressive.yearsToCoastFire!).toBeLessThan(conservative.yearsToCoastFire!);
-  });
-});
-
-describe('computeScenarioProjection', () => {
-  const baseScenario: Scenario = {
-    id: 's1',
-    name: 'Retire at 65',
-    withdrawalStrategy: 'preserve-capital',
-  };
-
-  it('uses the current portfolio unchanged when no retirement date is set', () => {
-    const result = computeScenarioProjection(baseScenario, 500_000, 20_000, 0.07, '2026-01-01');
-    expect(result.projectedPortfolio).toBe(500_000);
-    expect(result.annualWithdrawal).toBeCloseTo(15_000); // 3% of 500k
-    expect(result.surplus).toBeCloseTo(-5_000);
-  });
-
-  it('grows the portfolio to a future retirement date at the assumed return', () => {
-    const scenario: Scenario = { ...baseScenario, retirementDate: '2036-01-01' };
-    const result = computeScenarioProjection(scenario, 500_000, 20_000, 0.07, '2026-01-01');
-    expect(result.projectedPortfolio).toBeGreaterThan(500_000 * Math.pow(1.07, 9));
-    expect(result.projectedPortfolio).toBeLessThan(500_000 * Math.pow(1.07, 11));
-  });
-
-  it('a later retirement date yields a larger surplus (more time to grow), all else equal', () => {
-    const retireSooner: Scenario = { ...baseScenario, id: 'a', retirementDate: '2030-01-01' };
-    const retireLater: Scenario = { ...baseScenario, id: 'b', retirementDate: '2035-01-01' };
-    const sooner = computeScenarioProjection(retireSooner, 500_000, 20_000, 0.07, '2026-01-01');
-    const later = computeScenarioProjection(retireLater, 500_000, 20_000, 0.07, '2026-01-01');
-    expect(later.surplus).toBeGreaterThan(sooner.surplus);
   });
 });

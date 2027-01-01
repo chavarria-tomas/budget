@@ -11,7 +11,7 @@ beforeEach(() => {
 
 async function addScenario(name: string): Promise<string> {
   const id = crypto.randomUUID();
-  await upsertScenario(db, id, { name, withdrawalStrategy: 'preserve-capital' });
+  await upsertScenario(db, id, { name });
   return id;
 }
 
@@ -22,10 +22,11 @@ describe('upsertScenario', () => {
     await moveScenarioInOrder(db, b, 'up', [a, b]);
     expect((await db.scenarios.get(b))?.sortOrder).toBe(0);
 
-    await upsertScenario(db, b, { name: 'Bravo renamed', withdrawalStrategy: 'spend-down' });
+    await upsertScenario(db, b, { name: 'Bravo renamed', annualSpend: 50_000 });
 
     expect((await db.scenarios.get(b))?.sortOrder).toBe(0);
     expect((await db.scenarios.get(b))?.name).toBe('Bravo renamed');
+    expect((await db.scenarios.get(b))?.annualSpend).toBe(50_000);
   });
 });
 
