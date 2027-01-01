@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { db } from '../../core/db';
-import { setProjectionAssumptions, type ProjectionAssumptions } from './assumptions';
+import { DEFAULT_ASSUMPTIONS, setProjectionAssumptions, type ProjectionAssumptions } from './assumptions';
 import InfoTooltip from '../../ui/InfoTooltip';
 
 interface AssumptionsPanelProps {
@@ -35,6 +35,10 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
   return (
     <details className="assumptions-panel">
       <summary>Assumptions</summary>
+      <p className="hint">
+        These are conservative, standard-practice defaults — not predictions. Adjust any of them to fit your own
+        research and risk tolerance; each ⓘ below explains what the value drives.
+      </p>
       <div className="field-row">
         <label htmlFor="assume-return">
           Assumed annual return (%)
@@ -47,6 +51,13 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
           value={assumedAnnualReturn}
           onChange={(e) => setAssumedAnnualReturn(e.target.value)}
         />
+        <button
+          type="button"
+          className="secondary-link"
+          onClick={() => setAssumedAnnualReturn(asPercentString(DEFAULT_ASSUMPTIONS.assumedAnnualReturn))}
+        >
+          Reset
+        </button>
       </div>
       <div className="field-row">
         <label htmlFor="assume-preserve">
@@ -60,6 +71,13 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
           value={preserveCapitalRate}
           onChange={(e) => setPreserveCapitalRate(e.target.value)}
         />
+        <button
+          type="button"
+          className="secondary-link"
+          onClick={() => setPreserveCapitalRate(asPercentString(DEFAULT_ASSUMPTIONS.preserveCapitalRate))}
+        >
+          Reset
+        </button>
       </div>
       <div className="field-row">
         <label htmlFor="assume-spenddown">
@@ -73,6 +91,13 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
           value={spendDownRate}
           onChange={(e) => setSpendDownRate(e.target.value)}
         />
+        <button
+          type="button"
+          className="secondary-link"
+          onClick={() => setSpendDownRate(asPercentString(DEFAULT_ASSUMPTIONS.spendDownRate))}
+        >
+          Reset
+        </button>
       </div>
       <div className="field-row">
         <label htmlFor="assume-window">
@@ -87,6 +112,13 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
           value={burnRateTrailingMonths}
           onChange={(e) => setBurnRateTrailingMonths(e.target.value)}
         />
+        <button
+          type="button"
+          className="secondary-link"
+          onClick={() => setBurnRateTrailingMonths(String(DEFAULT_ASSUMPTIONS.burnRateTrailingMonths))}
+        >
+          Reset
+        </button>
       </div>
       <div className="field-row">
         <label htmlFor="assume-volatility">
@@ -101,6 +133,13 @@ export default function AssumptionsPanel({ assumptions }: AssumptionsPanelProps)
           value={returnVolatility}
           onChange={(e) => setReturnVolatility(e.target.value)}
         />
+        <button
+          type="button"
+          className="secondary-link"
+          onClick={() => setReturnVolatility(asPercentString(DEFAULT_ASSUMPTIONS.returnVolatility))}
+        >
+          Reset
+        </button>
       </div>
       <div className="field-row">
         <button type="button" onClick={() => void handleSave()}>

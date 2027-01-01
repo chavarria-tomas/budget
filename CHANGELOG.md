@@ -5,6 +5,9 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Added:** Projections > Assumptions now has a "Reset" button next to each value to
+  put it back to its default, plus a short note on why the defaults are what they are.
+
 - **Added:** An expanded category now shows an "Add envelope to {category}" row at
   the bottom of its envelope list, pre-selecting that category in the form instead
   of needing to pick it from the dropdown.
