@@ -14,8 +14,8 @@ interface MoveContext {
   onMoveDown?: () => void;
 }
 
-// Unset until the user first reorders a sibling group, so this falls back to
-// alphabetical until then rather than an arbitrary/undefined order.
+// Unset until the user first reorders, so this falls back to alphabetical until then
+// rather than an arbitrary/undefined order.
 function compareBySortOrder(a: Category | undefined, b: Category | undefined): number {
   const oa = a?.sortOrder;
   const ob = b?.sortOrder;
@@ -60,9 +60,8 @@ export default function EnvelopeList({
   categoryEditForm,
 }: EnvelopeListProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
-  // Collapsed by default — a category with several envelopes (or children) shows just
-  // its rolled-up total until expanded. Keyed by category id, so it survives switching
-  // periods.
+  // Collapsed by default — a category with several envelopes shows just its rolled-up
+  // total until expanded. Keyed by category id, so it survives switching periods.
   const [expandedGroupIds, setExpandedGroupIds] = useState<Set<string>>(new Set());
 
   function toggleGroup(categoryId: string) {
@@ -78,9 +77,7 @@ export default function EnvelopeList({
     return <p>No categories yet — add one below.</p>;
   }
 
-  const categoryById = new Map(categories.map((c) => [c.id, c]));
-
-  // Every caller of these two sits inside a clickable, foldable heading row now
+  // Every caller of these two sits inside a clickable, foldable heading row
   // (stopPropagation keeps a button press from also toggling the fold) — harmless
   // on the one caller (the empty-category placeholder) that isn't clickable itself.
   function renderMoveButtons(moveCtx?: MoveContext) {
@@ -264,78 +261,16 @@ export default function EnvelopeList({
     );
   }
 
-  interface ChildUnit {
-    category: Category;
-    envelopes: EnvelopeComputed[];
-  }
-
-  interface EnvelopeGroupUnit {
-    id: string;
-    name: string;
-    envelopes: EnvelopeComputed[];
-    children: ChildUnit[];
-  }
-
   function sortedByName(entries: EnvelopeComputed[]): EnvelopeComputed[] {
     return entries.slice().sort((a, b) => a.envelope.name.localeCompare(b.envelope.name));
   }
 
-  function renderGroupSummary(unit: EnvelopeGroupUnit, expanded: boolean, moveCtx?: MoveContext) {
-    const category = categoryById.get(unit.id);
-    if (category && categoryEditForm && category.id === editingCategoryId) {
-      return <div className="envelope-row envelope-card envelope-row-editing">{categoryEditForm}</div>;
-    }
-
-    const members = [...unit.envelopes, ...unit.children.flatMap((c) => c.envelopes)];
-    const totalBudgeted = members.reduce((sum, c) => sum + c.envelope.budgeted, 0);
-    const totalSpent = members.reduce((sum, c) => sum + c.spent, 0);
-    const spendRatio = totalBudgeted > 0 ? totalSpent / totalBudgeted : totalSpent > 0 ? 1 : 0;
-    const barRatio = Math.min(1, Math.max(0, spendRatio));
-    const barColor = spendRatio > 1 ? 'var(--negative)' : 'var(--positive)';
-
-    return (
-      <div
-        className={`envelope-row${readOnly ? '' : ' envelope-card'} envelope-group-toggle`}
-        role="button"
-        tabIndex={0}
-        aria-expanded={expanded}
-        onClick={() => toggleGroup(unit.id)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            toggleGroup(unit.id);
-          }
-        }}
-      >
-        <div className="top-line">
-          <span className="cat-name">
-            <span className="disclosure-caret" aria-hidden="true">
-              {expanded ? '▾' : '▸'}
-            </span>{' '}
-            {unit.name}
-            <span className="badge">
-              {members.length} envelope{members.length === 1 ? '' : 's'}
-            </span>
-            {renderMoveButtons(moveCtx)}
-            {category && renderEditCategoryButton(category)}
-          </span>
-          <span className="tabular">
-            {money(totalSpent)} / {money(totalBudgeted)}
-          </span>
-        </div>
-        <div className="bar-track">
-          <div className="bar-fill" style={{ width: `${barRatio * 100}%`, background: barColor }} />
-        </div>
-      </div>
-    );
-  }
-
   // Driven by every category that exists, not just ones with an envelope this period
   // — a category with nothing budgeted yet still belongs in its usual spot (see
-  // renderNoEnvelopeRow). A category can hold any number of envelopes now; grouping
+  // renderNoEnvelopeRow). A category can hold any number of envelopes; grouping
   // itself is organizational only, each envelope's own budget/rollover/spend math is
   // untouched — only the grouping and a rollup total are computed here, at render
-  // time (never stored).
+  // time (never stored). Categories are flat — one level only, no sub-categories.
   const computedByCategoryId = new Map<string, EnvelopeComputed[]>();
   for (const c of computed) {
     const bucket = computedByCategoryId.get(c.envelope.categoryId);
@@ -343,44 +278,22 @@ export default function EnvelopeList({
     else computedByCategoryId.set(c.envelope.categoryId, [c]);
   }
 
-  const byParentId = new Map<string, Category[]>();
-  for (const c of categories) {
-    // A category can't be its own parent — ignore it as if unset rather than letting
-    // a category (however it ended up self-referencing) nest inside itself.
-    if (!c.parentCategoryId || c.parentCategoryId === c.id) continue;
-    const bucket = byParentId.get(c.parentCategoryId);
-    if (bucket) bucket.push(c);
-    else byParentId.set(c.parentCategoryId, [c]);
-  }
-  const topLevelCategories = categories.filter((c) => !c.parentCategoryId);
+  const units = categories
+    .map((cat) => ({ category: cat, envelopes: sortedByName(computedByCategoryId.get(cat.id) ?? []) }))
+    .sort((a, b) => compareBySortOrder(a.category, b.category));
 
-  // Top-level groups and ungrouped envelopes share one sibling scope (moved relative
-  // to each other); each group's children form their own separate scope.
-  const units: EnvelopeGroupUnit[] = topLevelCategories
-    .map((cat) => ({
-      id: cat.id,
-      name: cat.name,
-      envelopes: sortedByName(computedByCategoryId.get(cat.id) ?? []),
-      children: (byParentId.get(cat.id) ?? [])
-        .slice()
-        .sort(compareBySortOrder)
-        .map((childCat) => ({ category: childCat, envelopes: sortedByName(computedByCategoryId.get(childCat.id) ?? []) })),
-    }))
-    .sort((a, b) => compareBySortOrder(categoryById.get(a.id), categoryById.get(b.id)));
+  const orderedIds = units.map((u) => u.category.id);
 
-  const topLevelOrderedIds = units.map((u) => u.id);
-
-  async function moveTopLevel(categoryId: string, direction: 'up' | 'down') {
-    await moveCategoryInOrder(db, categoryId, direction, topLevelOrderedIds);
-  }
-
-  async function moveChild(categoryId: string, direction: 'up' | 'down', siblingIds: string[]) {
-    await moveCategoryInOrder(db, categoryId, direction, siblingIds);
+  async function moveCategory(categoryId: string, direction: 'up' | 'down') {
+    await moveCategoryInOrder(db, categoryId, direction, orderedIds);
   }
 
   // The category is always named here — even with exactly one envelope inside it —
   // so which category an envelope belongs to is never invisible. Only a genuinely
-  // empty category (no envelopes at all) skips straight to the placeholder row.
+  // empty category (no envelopes at all) skips straight to the placeholder row. The
+  // heading itself (name, aggregate total, bar) is always shown; only the envelope
+  // rows beneath it fold away — editing this category or one of its envelopes forces
+  // it open regardless.
   function renderCategoryEnvelopes(category: Category, envelopes: EnvelopeComputed[], moveCtx?: MoveContext) {
     if (envelopes.length === 0) return renderNoEnvelopeRow(category, moveCtx);
     if (categoryEditForm && category.id === editingCategoryId) {
@@ -397,10 +310,7 @@ export default function EnvelopeList({
     }
     // Same aggregate-spend treatment as an individual envelope row (amount + bar) —
     // just summed across every envelope in the category, so the category's own total
-    // is visible at a glance without opening each envelope underneath it. The heading
-    // itself is always shown and always named (that's the fix for "not grouped under
-    // it"); only the envelope rows beneath it fold away, same as a category with
-    // sub-categories already does — editing one of them forces this open regardless.
+    // is visible at a glance without opening each envelope underneath it.
     const totalBudgeted = envelopes.reduce((sum, c) => sum + c.envelope.budgeted, 0);
     const totalSpent = envelopes.reduce((sum, c) => sum + c.spent, 0);
     const spendRatio = totalBudgeted > 0 ? totalSpent / totalBudgeted : totalSpent > 0 ? 1 : 0;
@@ -460,11 +370,7 @@ export default function EnvelopeList({
   // only categories with actual envelope data this period, nothing else — rather than
   // every category with "no envelopes" placeholders, which belongs on the full
   // Envelopes management page only.
-  const visibleUnits = readOnly
-    ? units
-        .map((u) => ({ ...u, children: u.children.filter((c) => c.envelopes.length > 0) }))
-        .filter((u) => u.envelopes.length > 0 || u.children.length > 0)
-    : units;
+  const visibleUnits = readOnly ? units.filter((u) => u.envelopes.length > 0) : units;
 
   return (
     <div>
@@ -479,70 +385,12 @@ export default function EnvelopeList({
       />
       {visibleUnits.length === 0 && readOnly && <p>No envelopes for this period yet.</p>}
       {visibleUnits.map((unit, index) => {
-        const topLevelMoveCtx: MoveContext = {
-          onMoveUp: index > 0 ? () => moveTopLevel(unit.id, 'up') : undefined,
-          onMoveDown: index < units.length - 1 ? () => moveTopLevel(unit.id, 'down') : undefined,
+        const moveCtx: MoveContext = {
+          onMoveUp: index > 0 ? () => moveCategory(unit.category.id, 'up') : undefined,
+          onMoveDown: index < units.length - 1 ? () => moveCategory(unit.category.id, 'down') : undefined,
         };
-
-        // A category with no sub-categories of its own renders its own foldable
-        // heading (renderCategoryEnvelopes handles the toggle itself). A category
-        // that groups other categories instead gets the combined group header below,
-        // whose own fold covers its children too — each child then folds
-        // independently within that, via the same renderCategoryEnvelopes.
-        if (unit.children.length === 0) {
-          const category = categoryById.get(unit.id);
-          return (
-            <div key={unit.id}>{category && renderCategoryEnvelopes(category, unit.envelopes, topLevelMoveCtx)}</div>
-          );
-        }
-
-        // Editing a member of a collapsed group — an envelope, this category itself,
-        // or one of its children — forces it open, so the inline edit form is never
-        // hidden behind the toggle.
-        const editingWithinGroup =
-          (editingEnvelopeId !== undefined &&
-            (unit.envelopes.some((c) => c.envelope.id === editingEnvelopeId) ||
-              unit.children.some((c) => c.envelopes.some((e) => e.envelope.id === editingEnvelopeId)))) ||
-          (editingCategoryId !== undefined &&
-            (editingCategoryId === unit.id || unit.children.some((c) => c.category.id === editingCategoryId)));
-        const expanded = expandedGroupIds.has(unit.id) || editingWithinGroup;
-        const childIds = unit.children.map((c) => c.category.id);
-
         return (
-          <div key={unit.id}>
-            {renderGroupSummary(unit, expanded, topLevelMoveCtx)}
-            {/* The group's own envelopes sit outside the indented block below — they
-                belong directly to this category, not to one of its children. A plain
-                hint stands in when there are none (not the full category-name
-                placeholder row — the group header right above already names and
-                edits this same category, so repeating both here would just look like
-                a second, confusing copy of the same row). */}
-            {expanded && unit.envelopes.length === 0 && (
-              <p className="hint">No envelopes directly in {unit.name} — only in its sub-categories.</p>
-            )}
-            {expanded && unit.envelopes.length > 0 && (
-              <div className="envelope-group">
-                {unit.envelopes.map((c) => (
-                  <div key={c.envelope.id}>{renderRow(c)}</div>
-                ))}
-              </div>
-            )}
-            {expanded && unit.children.length > 0 && (
-              <div className="envelope-group">
-                {unit.children.map((child, childIndex) => (
-                  <div className="envelope-child" key={child.category.id}>
-                    {renderCategoryEnvelopes(child.category, child.envelopes, {
-                      onMoveUp: childIndex > 0 ? () => moveChild(child.category.id, 'up', childIds) : undefined,
-                      onMoveDown:
-                        childIndex < unit.children.length - 1
-                          ? () => moveChild(child.category.id, 'down', childIds)
-                          : undefined,
-                    })}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <div key={unit.category.id}>{renderCategoryEnvelopes(unit.category, unit.envelopes, moveCtx)}</div>
         );
       })}
     </div>

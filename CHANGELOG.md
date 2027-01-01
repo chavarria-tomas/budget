@@ -5,6 +5,11 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Changed:** Categories are flat again — a category can no longer be grouped under
+  another one. Every category holds its own envelopes directly and folds/unfolds them
+  with a click, the same as before; only the "Group under" option (one level of
+  category-in-a-category nesting) is gone.
+
 - **Fixed:** Categories can fold again — each one's heading (always shown, with its
   aggregate total) now collapses and expands its envelope list with a click, same as
   before; a prior fix that kept the category name from disappearing for small

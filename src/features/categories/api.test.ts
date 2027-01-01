@@ -13,7 +13,6 @@ import {
   ensureUncategorizedCategory,
 } from './api';
 import { UNCATEGORIZED_CATEGORY_ID, UNCATEGORIZED_CATEGORY_NAME } from './constants';
-import type { Category } from './types';
 import type { Envelope } from '../envelopes/types';
 import type { Transaction } from '../transactions/types';
 import type { RecurringRule } from '../recurring/types';
@@ -73,18 +72,17 @@ describe('renameCategory', () => {
 });
 
 describe('updateCategory', () => {
-  it('sets parentCategoryId without disturbing the name', async () => {
-    const parentId = await createCategory(db, 'Gifts');
-    const childId = await createCategory(db, 'Birthday gifts');
-    await updateCategory(db, childId, { parentCategoryId: parentId });
+  it('sets sortOrder without disturbing the name', async () => {
+    const id = await createCategory(db, 'Gifts');
+    await updateCategory(db, id, { sortOrder: 3 });
 
-    const child = await db.categories.get(childId);
-    expect(child?.parentCategoryId).toBe(parentId);
-    expect(child?.name).toBe('Birthday gifts');
+    const category = await db.categories.get(id);
+    expect(category?.sortOrder).toBe(3);
+    expect(category?.name).toBe('Gifts');
   });
 
   it('is a no-op for an id that does not exist', async () => {
-    await expect(updateCategory(db, 'nonexistent', { parentCategoryId: 'x' })).resolves.toBeUndefined();
+    await expect(updateCategory(db, 'nonexistent', { sortOrder: 1 })).resolves.toBeUndefined();
   });
 });
 
@@ -142,57 +140,38 @@ describe('findCategoryByName', () => {
 });
 
 describe('categoryUsage', () => {
-  const categories: Category[] = [{ id: 'parent', name: 'Parent' }, { id: 'child', name: 'Child', parentCategoryId: 'parent' }];
-
   it('counts a category referenced by an envelope', () => {
-    expect(categoryUsage([], [envelope('cat-1')], [], []).get('cat-1')).toEqual({
+    expect(categoryUsage([envelope('cat-1')], [], []).get('cat-1')).toEqual({
       envelopeCount: 1,
       transactionCount: 0,
       recurringRuleCount: 0,
-      childCount: 0,
     });
   });
 
   it('counts a category referenced by a transaction split, resolved through its envelope', () => {
     const env = envelope('cat-1');
-    expect(categoryUsage([], [env], [transaction(env.seriesId)], []).get('cat-1')?.transactionCount).toBe(1);
+    expect(categoryUsage([env], [transaction(env.seriesId)], []).get('cat-1')?.transactionCount).toBe(1);
   });
 
   it('counts a category referenced by a recurring rule, resolved through its envelope', () => {
     const env = envelope('cat-1');
-    expect(categoryUsage([], [env], [], [recurringRule(env.seriesId)]).get('cat-1')?.recurringRuleCount).toBe(1);
-  });
-
-  it('counts a category that is another category\'s parent as having one child', () => {
-    expect(categoryUsage(categories, [], [], []).get('parent')?.childCount).toBe(1);
+    expect(categoryUsage([env], [], [recurringRule(env.seriesId)]).get('cat-1')?.recurringRuleCount).toBe(1);
   });
 
   it('leaves an unreferenced category out of the map entirely', () => {
-    expect(categoryUsage(categories, [envelope('child')], [], []).has('lonely')).toBe(false);
+    expect(categoryUsage([envelope('cat-1')], [], []).has('lonely')).toBe(false);
   });
 
   it('adds up multiple references of the same kind', () => {
-    expect(categoryUsage([], [envelope('cat-1'), envelope('cat-1')], [], []).get('cat-1')?.envelopeCount).toBe(2);
+    expect(categoryUsage([envelope('cat-1'), envelope('cat-1')], [], []).get('cat-1')?.envelopeCount).toBe(2);
   });
 });
 
 describe('describeCategoryUsage', () => {
   it('lists only the non-zero kinds, pluralized correctly', () => {
-    expect(
-      describeCategoryUsage({ envelopeCount: 2, transactionCount: 1, recurringRuleCount: 0, childCount: 0 }),
-    ).toBe('2 envelopes, 1 transaction');
-  });
-
-  it('describes a single child category with correct pluralization', () => {
-    expect(
-      describeCategoryUsage({ envelopeCount: 0, transactionCount: 0, recurringRuleCount: 0, childCount: 1 }),
-    ).toBe('1 child category');
-  });
-
-  it('describes multiple child categories with correct pluralization', () => {
-    expect(
-      describeCategoryUsage({ envelopeCount: 0, transactionCount: 0, recurringRuleCount: 0, childCount: 2 }),
-    ).toBe('2 child categories');
+    expect(describeCategoryUsage({ envelopeCount: 2, transactionCount: 1, recurringRuleCount: 0 })).toBe(
+      '2 envelopes, 1 transaction',
+    );
   });
 });
 
@@ -208,14 +187,6 @@ describe('deleteCategory', () => {
     await db.envelopes.add(envelope(id));
     await expect(deleteCategory(db, id)).rejects.toThrow(CategoryInUseError);
     expect(await db.categories.get(id)).toBeDefined();
-  });
-
-  it('refuses to delete a parent category that still has a child, independent of the UI', async () => {
-    const parentId = await createCategory(db, 'Home');
-    const childId = await createCategory(db, 'Rent');
-    await updateCategory(db, childId, { parentCategoryId: parentId });
-    await expect(deleteCategory(db, parentId)).rejects.toThrow(CategoryInUseError);
-    expect(await db.categories.get(parentId)).toBeDefined();
   });
 });
 

@@ -7,7 +7,6 @@ import {
   describeCategoryUsage,
   findCategoryByName,
   renameCategory,
-  updateCategory,
   type CategoryUsage,
 } from './api';
 import type { Category } from './types';
@@ -16,32 +15,23 @@ import ConfirmDialog from '../../ui/ConfirmDialog';
 interface CategoryFormProps {
   /** Omit to create a brand-new category instead of editing this one. */
   category?: Category;
-  categories: Category[];
   /** What references this category (by id) — see categoryUsage. Delete is blocked, with a reason shown, when present. Meaningless (and unused) in create mode. */
   usage?: CategoryUsage;
   onDone: () => void;
 }
 
 /**
- * Creates a category, or renames one / changes its parent / deletes it — entirely
- * independent of any envelope either way. Categories are a distinct, deliberately
- * created thing here, not something that springs into existence by typing a new name
- * while budgeting an envelope — that's why this is the only place a category gets
- * created, edited, or removed.
+ * Creates a category, or renames one / deletes it — entirely independent of any
+ * envelope either way. Categories are a distinct, deliberately created thing here,
+ * not something that springs into existence by typing a new name while budgeting an
+ * envelope — that's why this is the only place a category gets created, edited, or
+ * removed. Categories are flat — one level only, no sub-categories.
  */
-export default function CategoryForm({ category, categories, usage, onDone }: CategoryFormProps) {
+export default function CategoryForm({ category, usage, onDone }: CategoryFormProps) {
   const [name, setName] = useState(category?.name ?? '');
-  // If the stored parent is somehow the category's own id (a previously-created
-  // self-reference), treat it as unset rather than carrying the corruption forward.
-  const [parentCategoryId, setParentCategoryId] = useState(
-    category?.parentCategoryId && category.parentCategoryId !== category.id ? category.parentCategoryId : '',
-  );
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-  // Same one-level-deep rules as EnvelopeForm's "Group under" field.
-  const eligibleParents = categories.filter((c) => c.id !== category?.id && !c.parentCategoryId);
-  const hasChildren = category ? categories.some((c) => c.parentCategoryId === category.id) : false;
   const deleteReason = usage ? describeCategoryUsage(usage) : undefined;
 
   async function handleSubmit(e: FormEvent) {
@@ -58,7 +48,6 @@ export default function CategoryForm({ category, categories, usage, onDone }: Ca
         setError(`"${name.trim()}" already exists.`);
         return;
       }
-      // Top level only, for now — no "Group under" at creation time.
       await createCategory(db, name);
       onDone();
       return;
@@ -72,7 +61,6 @@ export default function CategoryForm({ category, categories, usage, onDone }: Ca
       }
       await renameCategory(db, category.id, name);
     }
-    await updateCategory(db, category.id, { parentCategoryId: parentCategoryId || undefined });
     onDone();
   }
 
@@ -102,20 +90,6 @@ export default function CategoryForm({ category, categories, usage, onDone }: Ca
         <label htmlFor="cat-name">Category name</label>
         <input id="cat-name" type="text" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       </div>
-
-      {category && eligibleParents.length > 0 && !hasChildren && (
-        <div className="field-row">
-          <label htmlFor="cat-parent">Group under</label>
-          <select id="cat-parent" value={parentCategoryId} onChange={(e) => setParentCategoryId(e.target.value)}>
-            <option value="">(none — top level)</option>
-            {eligibleParents.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
 
       {error && <p className="form-error">{error}</p>}
 

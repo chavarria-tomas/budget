@@ -33,7 +33,7 @@ export default function EnvelopesPage() {
   const allTransactions = useLiveQuery(() => db.transactions.toArray(), [], []);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
   const recurringRules = useLiveQuery(() => db.recurringRules.toArray(), [], []);
-  const categoryUsageById = categoryUsage(categories ?? [], allEnvelopes ?? [], allTransactions ?? [], recurringRules ?? []);
+  const categoryUsageById = categoryUsage(allEnvelopes ?? [], allTransactions ?? [], recurringRules ?? []);
   const defaultCurrency = useLiveQuery(() => getDefaultCurrency(db), []);
 
   const year = period.slice(0, 4);
@@ -124,15 +124,12 @@ export default function EnvelopesPage() {
   const categoryEditForm = editingCategory ? (
     <CategoryForm
       category={editingCategory}
-      categories={categories ?? []}
       usage={categoryUsageById.get(editingCategory.id)}
       onDone={handleCategoryDone}
     />
   ) : null;
 
-  const categoryCreateForm = showCategoryCreate ? (
-    <CategoryForm categories={categories ?? []} onDone={() => setShowCategoryCreate(false)} />
-  ) : null;
+  const categoryCreateForm = showCategoryCreate ? <CategoryForm onDone={() => setShowCategoryCreate(false)} /> : null;
 
   return (
     <div>

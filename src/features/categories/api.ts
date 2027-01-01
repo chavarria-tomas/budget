@@ -39,7 +39,7 @@ export async function findCategoryByName(db: BudgetDB, name: string) {
 export async function updateCategory(
   db: BudgetDB,
   categoryId: string,
-  patch: Partial<Pick<Category, 'name' | 'parentCategoryId' | 'sortOrder'>>,
+  patch: Partial<Pick<Category, 'name' | 'sortOrder'>>,
 ): Promise<void> {
   const current = await db.categories.get(categoryId);
   if (!current) return;
@@ -47,11 +47,10 @@ export async function updateCategory(
 }
 
 /**
- * Moves a category one step up/down among its displayed siblings — top-level
- * categories together, or children of the same parent together — and persists
- * sortOrder = index for every sibling in `siblingIdsInOrder`. That list is always the
+ * Moves a category one step up/down among every other category — and persists
+ * sortOrder = index for every category in `siblingIdsInOrder`. That list is always the
  * order currently on screen (alphabetical fallback or already-custom), so this
- * self-initializes a full manual order the first time a sibling group is reordered,
+ * self-initializes a full manual order the first time categories are reordered,
  * rather than requiring a separate one-time migration.
  */
 export async function moveCategoryInOrder(
@@ -77,27 +76,25 @@ export interface CategoryUsage {
   envelopeCount: number;
   transactionCount: number;
   recurringRuleCount: number;
-  childCount: number;
 }
 
 /**
  * For every category referenced from somewhere else — an envelope (any period), a
- * transaction split, a recurring rule, or as another category's parent — counts what's
- * pointing at it, broken down by kind. Deleting one of these outright would orphan
- * that reference; reassigning or cascading those is a bigger feature than this guard
- * is meant to cover, so deletion is limited to categories with nothing pointing at
- * them at all (absent from the returned map). The breakdown exists so the UI can say
- * *why* a delete is blocked instead of just that it is.
+ * transaction split, or a recurring rule — counts what's pointing at it, broken down
+ * by kind. Deleting one of these outright would orphan that reference; reassigning or
+ * cascading those is a bigger feature than this guard is meant to cover, so deletion
+ * is limited to categories with nothing pointing at them at all (absent from the
+ * returned map). The breakdown exists so the UI can say *why* a delete is blocked
+ * instead of just that it is.
  */
 export function categoryUsage(
-  categories: Category[],
   envelopes: Envelope[],
   transactions: Transaction[],
   recurringRules: RecurringRule[],
 ): Map<string, CategoryUsage> {
   const usage = new Map<string, CategoryUsage>();
   function bump(categoryId: string, key: keyof CategoryUsage) {
-    const entry = usage.get(categoryId) ?? { envelopeCount: 0, transactionCount: 0, recurringRuleCount: 0, childCount: 0 };
+    const entry = usage.get(categoryId) ?? { envelopeCount: 0, transactionCount: 0, recurringRuleCount: 0 };
     entry[key] += 1;
     usage.set(categoryId, entry);
   }
@@ -116,7 +113,6 @@ export function categoryUsage(
     const categoryId = categoryIdBySeriesId.get(r.envelopeId);
     if (categoryId) bump(categoryId, 'recurringRuleCount');
   }
-  for (const c of categories) if (c.parentCategoryId) bump(c.parentCategoryId, 'childCount');
   return usage;
 }
 
@@ -128,7 +124,6 @@ export function describeCategoryUsage(usage: CategoryUsage): string {
   if (usage.recurringRuleCount > 0) {
     parts.push(`${usage.recurringRuleCount} recurring rule${usage.recurringRuleCount === 1 ? '' : 's'}`);
   }
-  if (usage.childCount > 0) parts.push(`${usage.childCount} child categor${usage.childCount === 1 ? 'y' : 'ies'}`);
   return parts.join(', ');
 }
 
@@ -142,13 +137,12 @@ export class CategoryInUseError extends Error {}
  * still referenced, orphaning whatever pointed at it.
  */
 export async function deleteCategory(db: BudgetDB, categoryId: string): Promise<void> {
-  const [categories, envelopes, transactions, recurringRules] = await Promise.all([
-    db.categories.toArray(),
+  const [envelopes, transactions, recurringRules] = await Promise.all([
     db.envelopes.where('categoryId').equals(categoryId).toArray(),
     db.transactions.toArray(),
     db.recurringRules.toArray(),
   ]);
-  const usage = categoryUsage(categories, envelopes, transactions, recurringRules).get(categoryId);
+  const usage = categoryUsage(envelopes, transactions, recurringRules).get(categoryId);
   if (usage) {
     throw new CategoryInUseError(`Can't delete — in use by ${describeCategoryUsage(usage)}.`);
   }
