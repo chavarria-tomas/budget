@@ -66,6 +66,8 @@ export interface LongevityResult {
   successProbability: number;
   /** Median ending balance across all simulated paths (depleted paths count as 0). */
   medianEndingBalance: number;
+  /** Annual burn rate as a fraction of the current portfolio — the single biggest lever on successProbability over long horizons. 0 when there's no portfolio to draw against. */
+  withdrawalRate: number;
 }
 
 const DEFAULT_TRIALS = 1000;
@@ -90,6 +92,7 @@ export function computeLongevityProjection(
   const yearsRemaining = Math.max(0, yearsBetween(asOfDate, targetDate));
   const wholeYears = Math.floor(yearsRemaining);
   const fractionalYear = yearsRemaining - wholeYears;
+  const withdrawalRate = currentPortfolio > 0 ? annualBurnRate / currentPortfolio : 0;
 
   if (yearsRemaining === 0 || currentPortfolio <= 0) {
     return {
@@ -97,6 +100,7 @@ export function computeLongevityProjection(
       deterministicEndingBalance: currentPortfolio,
       successProbability: currentPortfolio > 0 ? 1 : 0,
       medianEndingBalance: currentPortfolio,
+      withdrawalRate,
     };
   }
 
@@ -123,5 +127,6 @@ export function computeLongevityProjection(
     deterministicEndingBalance,
     successProbability: successes / trials,
     medianEndingBalance: median(endingBalances),
+    withdrawalRate,
   };
 }

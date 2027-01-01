@@ -153,18 +153,30 @@ export default function ProjectionsPage() {
         )}
       </div>
       {longevity && (
-        <ul className="coast-fire-list">
-          <li>
-            <strong>Projected balance by {deathDate}:</strong> {money(longevity.deterministicEndingBalance)} at a
-            steady {(assumptions.assumedAnnualReturn * 100).toFixed(1)}%/yr return
-          </li>
-          <li>
-            <strong>Likelihood you don't run out first:</strong> {(longevity.successProbability * 100).toFixed(0)}%
-            <InfoTooltip text="Share of 1,000 simulated return paths — each year's return drawn from the assumed average with the volatility set above — that still had money left at the end date." />
-            {' '}
-            (median outcome across those simulations: {money(longevity.medianEndingBalance)})
-          </li>
-        </ul>
+        <>
+          <ul className="coast-fire-list">
+            <li>
+              <strong>Projected balance by {deathDate}:</strong> {money(longevity.deterministicEndingBalance)} at a
+              steady {(assumptions.assumedAnnualReturn * 100).toFixed(1)}%/yr return
+            </li>
+            <li>
+              <strong>Likelihood you don't run out first:</strong> {(longevity.successProbability * 100).toFixed(0)}%
+              <InfoTooltip text="Share of 1,000 simulated return paths — each year's return drawn from the assumed average with the volatility set above — that still had money left at the end date." />
+              {' '}
+              (median outcome across those simulations: {money(longevity.medianEndingBalance)})
+            </li>
+          </ul>
+          <p className="hint">
+            That's a {(longevity.withdrawalRate * 100).toFixed(1)}% annual withdrawal rate over{' '}
+            {Math.round(longevity.yearsRemaining)} years. The projected balance above assumes a flat{' '}
+            {(assumptions.assumedAnnualReturn * 100).toFixed(1)}%/yr every single year; the likelihood instead comes
+            from 1,000 runs where returns swing ±{(assumptions.returnVolatility * 100).toFixed(0)}% around that
+            average, and a balance that reaches $0 stays there even if the market recovers afterward. Over a horizon
+            this long, the withdrawal rate and that volatility end up mattering more than the average return itself —
+            the biggest levers are spending less (try "Test annual spend" above), picking a nearer end date, or
+            starting with more saved.
+          </p>
+        </>
       )}
 
       <h2>What-if scenarios</h2>

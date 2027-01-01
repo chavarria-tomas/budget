@@ -33,5 +33,11 @@ describe('computeLongevityProjection', () => {
     const result = computeLongevityProjection(0, 40_000, 0.07, 0.15, '2046-01-01', '2026-01-01');
     expect(result.successProbability).toBe(0);
     expect(result.deterministicEndingBalance).toBe(0);
+    expect(result.withdrawalRate).toBe(0);
+  });
+
+  it('reports the withdrawal rate as annual burn over current portfolio', () => {
+    const result = computeLongevityProjection(2_000_000, 80_000, 0.07, 0.15, '2046-01-01', '2026-01-01');
+    expect(result.withdrawalRate).toBeCloseTo(0.04);
   });
 });

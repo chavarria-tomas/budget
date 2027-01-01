@@ -5,6 +5,10 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Added:** The Longevity projection now explains itself — a short note on the
+  withdrawal rate it implies, why the projected balance and the success likelihood
+  can diverge so much, and the biggest levers to change the result.
+
 - **Added:** Projections > Assumptions now has a "Reset" button next to each value to
   put it back to its default, plus a short note on why the defaults are what they are.
 
