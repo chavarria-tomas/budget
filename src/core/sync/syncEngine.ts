@@ -107,14 +107,19 @@ async function finishConnecting(db: BudgetDB, spreadsheetId: string, title: stri
   await syncNow(db, { interactive: false });
 }
 
-/** Creates a brand-new spreadsheet — the first device to set up sync. Must be called from a click handler (interactive OAuth). */
-export async function connectNew(db: BudgetDB, title = 'Budget'): Promise<void> {
+/**
+ * Creates a brand-new spreadsheet — the first device to set up sync. Must be called
+ * from a click handler (interactive OAuth). `parentFolderId`, if given, only matters
+ * the first time ever: where the shared "Budget App" folder gets created, if it
+ * doesn't already exist.
+ */
+export async function connectNew(db: BudgetDB, title = 'Budget', parentFolderId?: string): Promise<void> {
   setStatus({ syncing: true, lastError: null });
   try {
     const token = await getAccessToken({ interactive: true });
     const spreadsheetId = await createSpreadsheet(token, title);
     try {
-      await moveIntoAppFolder(token, spreadsheetId);
+      await moveIntoAppFolder(token, spreadsheetId, parentFolderId);
     } catch {
       // intentionally ignored — organization is a nicety; the spreadsheet still
       // works fine sitting at Drive root if this fails.

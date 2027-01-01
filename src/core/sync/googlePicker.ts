@@ -78,3 +78,46 @@ export async function pickSpreadsheet(accessToken: string): Promise<string | nul
     instance.setVisible(true);
   });
 }
+
+export interface PickedFolder {
+  id: string;
+  name: string;
+}
+
+/**
+ * Opens the same Picker UI scoped to folders instead of spreadsheets, for choosing
+ * where a newly created "Budget App" folder should live. Selecting a folder here
+ * grants this app drive.file-level access to just that folder, the same way picking
+ * an existing spreadsheet does — browsing is not limited to folders the app already
+ * created. Resolves to null if the user cancels (meaning: use Drive's top level).
+ */
+export async function pickFolder(accessToken: string): Promise<PickedFolder | null> {
+  if (!PICKER_API_KEY) {
+    throw new Error(
+      'VITE_GOOGLE_PICKER_API_KEY is not set — add it to .env.local for local dev, or as a repo secret for CI.',
+    );
+  }
+  await loadPickerLibrary();
+  const picker = window.google!.picker!;
+
+  return new Promise((resolve) => {
+    const view = new picker.DocsView(picker.ViewId.FOLDERS)
+      .setSelectFolderEnabled(true)
+      .setMimeTypes('application/vnd.google-apps.folder');
+    const instance = new picker.PickerBuilder()
+      .addView(view)
+      .setOAuthToken(accessToken)
+      .setDeveloperKey(PICKER_API_KEY)
+      .setAppId(APP_ID)
+      .setCallback((data) => {
+        if (data.action === picker.Action.PICKED) {
+          const doc = data.docs?.[0];
+          resolve(doc ? { id: doc.id, name: doc.name ?? 'Untitled folder' } : null);
+        } else if (data.action === picker.Action.CANCEL) {
+          resolve(null);
+        }
+      })
+      .build();
+    instance.setVisible(true);
+  });
+}

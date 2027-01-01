@@ -61,6 +61,36 @@ describe('findOrCreateFolder', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
     await expect(findOrCreateFolder('token', 'Budget App')).rejects.toBeInstanceOf(DriveApiError);
   });
+
+  it('creates the folder under the given parent when no match is found and a parentId is given', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ files: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'folder-new' }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const id = await findOrCreateFolder('token', 'Budget App', 'folder-parent');
+    expect(id).toBe('folder-new');
+    const [, createInit] = fetchMock.mock.calls[1];
+    const body = JSON.parse(createInit.body);
+    expect(body).toEqual({
+      name: 'Budget App',
+      mimeType: 'application/vnd.google-apps.folder',
+      parents: ['folder-parent'],
+    });
+  });
+
+  it('ignores parentId when an existing folder is already found', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ files: [{ id: 'folder-existing' }] }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const id = await findOrCreateFolder('token', 'Budget App', 'folder-parent');
+    expect(id).toBe('folder-existing');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('moveFileIntoFolder', () => {
@@ -92,5 +122,19 @@ describe('moveIntoAppFolder', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const [moveUrl] = fetchMock.mock.calls[1];
     expect(moveUrl).toContain('folder-existing');
+  });
+
+  it('passes a given parentId through to folder creation when the app folder does not exist yet', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ files: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'folder-new' }) })
+      .mockResolvedValueOnce({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await moveIntoAppFolder('token', 'file-123', 'folder-chosen-parent');
+    const [, createInit] = fetchMock.mock.calls[1];
+    const body = JSON.parse(createInit.body);
+    expect(body.parents).toEqual(['folder-chosen-parent']);
   });
 });

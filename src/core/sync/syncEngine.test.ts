@@ -13,6 +13,7 @@ import {
 } from './syncEngine';
 import * as googleAuth from './googleAuth';
 import * as sheetsClient from './sheetsClient';
+import * as driveClient from './driveClient';
 import * as backupEngine from '../backup/backupEngine';
 
 vi.mock('./googleAuth', () => ({
@@ -25,6 +26,9 @@ vi.mock('./sheetsClient', () => ({
   getSpreadsheetTitle: vi.fn(),
   appendValues: vi.fn(),
   getValues: vi.fn(),
+}));
+vi.mock('./driveClient', () => ({
+  moveIntoAppFolder: vi.fn(),
 }));
 vi.mock('../backup/backupEngine', () => ({
   shouldRunWeeklyBackup: vi.fn(),
@@ -43,6 +47,7 @@ beforeEach(() => {
   vi.mocked(sheetsClient.getSpreadsheetTitle).mockReset().mockResolvedValue('Existing Sheet');
   vi.mocked(sheetsClient.appendValues).mockReset().mockResolvedValue(undefined);
   vi.mocked(sheetsClient.getValues).mockReset().mockResolvedValue([]);
+  vi.mocked(driveClient.moveIntoAppFolder).mockReset().mockResolvedValue(undefined);
   vi.mocked(backupEngine.shouldRunWeeklyBackup).mockReset().mockResolvedValue(false);
   vi.mocked(backupEngine.runWeeklyBackup)
     .mockReset()
@@ -65,6 +70,17 @@ describe('connectNew', () => {
     await expect(connectNew(db)).rejects.toThrow('popup blocked');
     expect(getSyncStatus().connected).toBe(false);
     expect(getSyncStatus().lastError).toBe('popup blocked');
+  });
+
+  it('moves the new spreadsheet into the shared app folder, passing through a chosen parent folder', async () => {
+    await connectNew(db, 'My Budget', 'folder-chosen');
+    expect(driveClient.moveIntoAppFolder).toHaveBeenCalledWith('token-abc', 'sheet-new', 'folder-chosen');
+  });
+
+  it('still connects successfully even if moving into the app folder fails', async () => {
+    vi.mocked(driveClient.moveIntoAppFolder).mockRejectedValue(new Error('drive hiccup'));
+    await connectNew(db, 'My Budget');
+    expect(getSyncStatus().connected).toBe(true);
   });
 });
 

@@ -3,7 +3,7 @@ import { db } from '../../core/db';
 import { useSyncStatus } from '../../core/sync/useSyncStatus';
 import { connectNew, connectExisting, disconnect, syncNow, backupNow } from '../../core/sync/syncEngine';
 import { getAccessToken } from '../../core/sync/googleAuth';
-import { pickSpreadsheet } from '../../core/sync/googlePicker';
+import { pickSpreadsheet, pickFolder, type PickedFolder } from '../../core/sync/googlePicker';
 import { runCompaction } from '../../core/compaction/compactionEngine';
 
 function formatTimestamp(ms: number | null): string {
@@ -17,16 +17,31 @@ export default function SyncSettings() {
   const [compacting, setCompacting] = useState(false);
   const [compactionMessage, setCompactionMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [destinationFolder, setDestinationFolder] = useState<PickedFolder | null>(null);
 
   async function handleConnectNew() {
     setConnecting(true);
     setError(null);
     try {
-      await connectNew(db);
+      await connectNew(db, undefined, destinationFolder?.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to connect');
     } finally {
       setConnecting(false);
+    }
+  }
+
+  // Only meaningful the first time ever: it's where the shared "Budget App" folder
+  // itself gets created, not a per-file destination — once that folder exists, this
+  // choice no longer has anything to do.
+  async function handleChooseFolder() {
+    setError(null);
+    try {
+      const token = await getAccessToken({ interactive: true });
+      const folder = await pickFolder(token);
+      if (folder) setDestinationFolder(folder);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to choose a folder');
     }
   }
 
@@ -84,9 +99,28 @@ export default function SyncSettings() {
         </div>
       )}
       {!status.connected && (
+        <div className="field-row">
+          <button type="button" onClick={() => void handleChooseFolder()} disabled={connecting}>
+            {destinationFolder ? `Location: ${destinationFolder.name}` : 'Choose a folder location…'}
+          </button>
+          {destinationFolder && (
+            <button type="button" onClick={() => setDestinationFolder(null)}>
+              Use Drive's top level instead
+            </button>
+          )}
+        </div>
+      )}
+      {!status.connected && (
         <p className="hint">
-          A new spreadsheet (and any weekly backups) lands in a "Budget App" folder in your Drive, not loose at the
-          top level.
+          A new spreadsheet (and any weekly backups) lands in a "Budget App" folder in your Drive
+          {destinationFolder ? (
+            <>
+              , inside <strong>{destinationFolder.name}</strong>
+            </>
+          ) : (
+            ", at the top level unless you choose a different location above"
+          )}
+          . Only matters the very first time — once that folder exists, it stays put.
         </p>
       )}
 

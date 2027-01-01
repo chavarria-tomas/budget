@@ -7,7 +7,10 @@ history for full implementation detail.
 
 - **Added:** A new Budget spreadsheet, and any weekly backup spreadsheet, is now
   placed inside a "Budget App" folder in Google Drive (created on first use)
-  instead of sitting loose at the top level of Drive.
+  instead of sitting loose at the top level of Drive. A "Choose a folder
+  location…" option in Settings lets you pick where that folder itself gets
+  created, the first time — it's ignored afterward since the folder then
+  already exists.
 - **Added:** A "Danger zone" section in Settings can now permanently delete all
   transaction history in one confirmed action, while leaving envelopes, categories,
   accounts, and recurring rules untouched — useful for starting to track in earnest

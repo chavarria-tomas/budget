@@ -12,6 +12,7 @@ vi.mock('../sync/sheetsClient', () => ({
 }));
 vi.mock('../sync/driveClient', () => ({
   deleteDriveFile: vi.fn(),
+  moveIntoAppFolder: vi.fn(),
 }));
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -30,6 +31,7 @@ beforeEach(() => {
     .mockImplementation(async () => `backup-file-${nextFileId++}`);
   vi.mocked(sheetsClient.updateValues).mockReset().mockResolvedValue(undefined);
   vi.mocked(driveClient.deleteDriveFile).mockReset().mockResolvedValue(undefined);
+  vi.mocked(driveClient.moveIntoAppFolder).mockReset().mockResolvedValue(undefined);
 });
 
 describe('shouldRunWeeklyBackup', () => {
@@ -57,6 +59,13 @@ describe('runWeeklyBackup', () => {
     );
     expect(sheetsClient.updateValues).toHaveBeenCalledWith('token', result.fileId, 'Events!A1', [['a', 'b']]);
     expect(sheetsClient.updateValues).toHaveBeenCalledWith('token', result.fileId, 'Overview!A1', [['a', 'b']]);
+    expect(driveClient.moveIntoAppFolder).toHaveBeenCalledWith('token', result.fileId);
+  });
+
+  it('still completes the backup even if moving it into the app folder fails', async () => {
+    vi.mocked(driveClient.moveIntoAppFolder).mockRejectedValue(new Error('drive hiccup'));
+    const result = await runWeeklyBackup(db, 'token', 'live-sheet');
+    expect(result.sheetsCopied).toEqual(['Events', 'Overview']);
   });
 
   it('tracks the new backup and does not delete anything when under the 4-backup limit', async () => {

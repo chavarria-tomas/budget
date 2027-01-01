@@ -30,9 +30,10 @@ const APP_FOLDER_NAME = 'Budget App';
  * Finds the shared folder this app keeps its own Drive files in, creating it on first
  * use. Under the drive.file scope, a search only ever sees folders this app itself
  * created, so once the folder exists the same lookup finds it again on any device
- * signed into the same Google account.
+ * signed into the same Google account — `parentId` (where to create it, if it doesn't
+ * exist yet) is then irrelevant and ignored, since the folder already has a location.
  */
-export async function findOrCreateFolder(accessToken: string, name: string): Promise<string> {
+export async function findOrCreateFolder(accessToken: string, name: string, parentId?: string): Promise<string> {
   const query = `mimeType='application/vnd.google-apps.folder' and name='${name}' and trashed=false`;
   const res = await fetch(`${DRIVE_BASE}?q=${encodeURIComponent(query)}&fields=files(id)`, {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -46,7 +47,11 @@ export async function findOrCreateFolder(accessToken: string, name: string): Pro
   const createRes = await fetch(DRIVE_BASE, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' }),
+    body: JSON.stringify({
+      name,
+      mimeType: 'application/vnd.google-apps.folder',
+      ...(parentId ? { parents: [parentId] } : {}),
+    }),
   });
   if (!createRes.ok) {
     throw new DriveApiError(`Drive API folder creation failed: ${createRes.status}`, createRes.status);
@@ -66,8 +71,12 @@ export async function moveFileIntoFolder(accessToken: string, fileId: string, fo
   }
 }
 
-/** Groups a spreadsheet this app just created into the shared app folder, rather than leaving it loose at Drive root. */
-export async function moveIntoAppFolder(accessToken: string, fileId: string): Promise<void> {
-  const folderId = await findOrCreateFolder(accessToken, APP_FOLDER_NAME);
+/**
+ * Groups a spreadsheet this app just created into the shared app folder, rather than
+ * leaving it loose at Drive root. `parentId`, if given, only matters the first time —
+ * it's where the "Budget App" folder itself gets created, when it doesn't exist yet.
+ */
+export async function moveIntoAppFolder(accessToken: string, fileId: string, parentId?: string): Promise<void> {
+  const folderId = await findOrCreateFolder(accessToken, APP_FOLDER_NAME, parentId);
   await moveFileIntoFolder(accessToken, fileId, folderId);
 }

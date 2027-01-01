@@ -6,11 +6,12 @@ const CANCEL = 'cancel';
 // This Node-environment test fakes `window` itself rather than pulling in a jsdom
 // dependency — the gapi script tag is pre-"loaded" so the module never touches
 // `document`, and only the picker wiring (PICKED/CANCEL resolution) is under test.
-function installFakeWindow(pickedFileId: string | null) {
-  let capturedCallback: ((data: { action: string; docs?: { id: string }[] }) => void) | null = null;
+function installFakeWindow(pickedDoc: { id: string; name?: string } | null) {
+  let capturedCallback: ((data: { action: string; docs?: { id: string; name?: string }[] }) => void) | null = null;
 
   class FakeDocsView {
     setMimeTypes = vi.fn().mockReturnThis();
+    setSelectFolderEnabled = vi.fn().mockReturnThis();
   }
 
   class FakePickerBuilder {
@@ -18,14 +19,14 @@ function installFakeWindow(pickedFileId: string | null) {
     setOAuthToken = vi.fn().mockReturnThis();
     setDeveloperKey = vi.fn().mockReturnThis();
     setAppId = vi.fn().mockReturnThis();
-    setCallback(cb: (data: { action: string; docs?: { id: string }[] }) => void) {
+    setCallback(cb: (data: { action: string; docs?: { id: string; name?: string }[] }) => void) {
       capturedCallback = cb;
       return this;
     }
     build = vi.fn().mockReturnValue({
       setVisible: vi.fn(() => {
-        if (pickedFileId !== null) {
-          capturedCallback?.({ action: PICKED, docs: [{ id: pickedFileId }] });
+        if (pickedDoc !== null) {
+          capturedCallback?.({ action: PICKED, docs: [pickedDoc] });
         } else {
           capturedCallback?.({ action: CANCEL });
         }
@@ -39,7 +40,7 @@ function installFakeWindow(pickedFileId: string | null) {
         fakeWindow.google.picker = {
           PickerBuilder: FakePickerBuilder,
           DocsView: FakeDocsView,
-          ViewId: { SPREADSHEETS: 'spreadsheets' },
+          ViewId: { SPREADSHEETS: 'spreadsheets', FOLDERS: 'folders' },
           Action: { PICKED, CANCEL },
         };
         cb();
@@ -57,7 +58,7 @@ describe('pickSpreadsheet', () => {
   });
 
   it('resolves to the selected file id', async () => {
-    installFakeWindow('sheet-abc');
+    installFakeWindow({ id: 'sheet-abc' });
     const { pickSpreadsheet } = await import('./googlePicker');
     await expect(pickSpreadsheet('token')).resolves.toBe('sheet-abc');
   });
@@ -66,5 +67,30 @@ describe('pickSpreadsheet', () => {
     installFakeWindow(null);
     const { pickSpreadsheet } = await import('./googlePicker');
     await expect(pickSpreadsheet('token')).resolves.toBeNull();
+  });
+});
+
+describe('pickFolder', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('resolves to the selected folder id and name', async () => {
+    installFakeWindow({ id: 'folder-abc', name: 'My Finances' });
+    const { pickFolder } = await import('./googlePicker');
+    await expect(pickFolder('token')).resolves.toEqual({ id: 'folder-abc', name: 'My Finances' });
+  });
+
+  it('falls back to a placeholder name when the picked folder has none', async () => {
+    installFakeWindow({ id: 'folder-abc' });
+    const { pickFolder } = await import('./googlePicker');
+    await expect(pickFolder('token')).resolves.toEqual({ id: 'folder-abc', name: 'Untitled folder' });
+  });
+
+  it('resolves to null when the user cancels', async () => {
+    installFakeWindow(null);
+    const { pickFolder } = await import('./googlePicker');
+    await expect(pickFolder('token')).resolves.toBeNull();
   });
 });

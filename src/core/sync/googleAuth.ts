@@ -20,11 +20,12 @@ interface TokenClient {
 
 interface PickerView {
   setMimeTypes(mimeTypes: string): PickerView;
+  setSelectFolderEnabled(enabled: boolean): PickerView;
 }
 
 interface PickerResponse {
   action: string;
-  docs?: { id: string }[];
+  docs?: { id: string; name?: string }[];
 }
 
 interface PickerInstance {
@@ -56,7 +57,7 @@ declare global {
       picker?: {
         PickerBuilder: new () => PickerBuilder;
         DocsView: new (viewId?: string) => PickerView;
-        ViewId: { SPREADSHEETS: string };
+        ViewId: { SPREADSHEETS: string; FOLDERS: string };
         Action: { PICKED: string; CANCEL: string };
       };
     };
