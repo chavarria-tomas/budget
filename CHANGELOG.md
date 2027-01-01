@@ -5,6 +5,10 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Added:** The What-if scenarios section now explains what "withdrawal rate" and
+  "surplus/shortfall" actually measure, and that there's no time horizon modeled
+  there (that's what Longevity is for).
+
 - **Added:** What-if scenarios can now be manually reordered with ▲/▼ buttons, same
   as categories.
 - **Fixed:** Editing a what-if scenario with a custom withdrawal rate could show a

@@ -180,6 +180,12 @@ export default function ProjectionsPage() {
       )}
 
       <h2>What-if scenarios</h2>
+      <p className="hint">
+        Withdrawal rate is how much of the portfolio that strategy would let you draw each year — not how
+        aggressively you're spending. A higher rate unlocks a bigger withdrawal, narrowing a shortfall (or widening a
+        surplus) against today's spending. There's no duration here: the portfolio grows to the retirement date, then
+        the rate is assumed to hold forever — for whether the money actually lasts, see Longevity above.
+      </p>
       <ScenarioCompare
         scenarios={scenarios ?? []}
         currentPortfolio={currentPortfolio}
