@@ -92,6 +92,53 @@ describe('connectExisting', () => {
   });
 });
 
+describe('switching to a different spreadsheet than the one last pushed to', () => {
+  async function seedAlreadySyncedTransaction(): Promise<string> {
+    const txId = crypto.randomUUID();
+    await appendEvent(db, 'transaction', txId, 'create', { id: txId });
+    await db.events.toCollection().modify({ synced: 1 });
+    return txId;
+  }
+
+  // Column 6 of an events-row (see EVENTS_HEADER in eventsSheetFormat.ts) is entityId —
+  // the transaction's own id, as opposed to column 0, the event's own (unrelated) id.
+  function pushedEntityIds(): string[] {
+    return vi
+      .mocked(sheetsClient.appendValues)
+      .mock.calls.flatMap(([, , , rows]) => (rows as unknown[][]).map((row) => row[6] as string));
+  }
+
+  it('re-pushes every event once connected to a genuinely different spreadsheet', async () => {
+    await connectExisting(db, 'sheet-a');
+    const txId = await seedAlreadySyncedTransaction();
+
+    vi.mocked(sheetsClient.appendValues).mockClear();
+    await disconnect(db);
+    await connectExisting(db, 'sheet-b');
+
+    expect(pushedEntityIds()).toContain(txId);
+  });
+
+  it('does not re-push already-synced events when reconnecting to the same spreadsheet after a disconnect', async () => {
+    await connectExisting(db, 'sheet-a');
+    await seedAlreadySyncedTransaction();
+
+    vi.mocked(sheetsClient.appendValues).mockClear();
+    await disconnect(db);
+    await connectExisting(db, 'sheet-a');
+
+    expect(sheetsClient.appendValues).not.toHaveBeenCalled();
+  });
+
+  it('leaves already-synced events alone on this device\'s very first-ever connection', async () => {
+    const txId = await seedAlreadySyncedTransaction();
+
+    await connectExisting(db, 'sheet-a');
+
+    expect(pushedEntityIds()).not.toContain(txId);
+  });
+});
+
 describe('disconnect', () => {
   it('clears local connection state and the cached token', async () => {
     await connectNew(db);

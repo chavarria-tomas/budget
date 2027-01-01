@@ -5,6 +5,14 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Fixed:** Connecting to a different Google Sheets spreadsheet than the one this
+  device was last syncing to (e.g. a brand-new blank one) silently never pushed any
+  pre-existing local history to it — every local event was already flagged "synced"
+  relative to the previous spreadsheet, and that flag was never scoped per
+  spreadsheet. The app's own display was always correct (it reads local data, not
+  the spreadsheet), which made the spreadsheet staying empty easy to miss.
+  Reconnecting to the very same spreadsheet still correctly avoids re-pushing
+  duplicate rows.
 - **Added:** A new Budget spreadsheet, and any weekly backup spreadsheet, is now
   placed inside a "Budget App" folder in Google Drive (created on first use)
   instead of sitting loose at the top level of Drive. A "Choose a folder

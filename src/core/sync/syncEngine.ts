@@ -23,6 +23,10 @@ export interface SyncStatus {
 
 const SPREADSHEET_ID_KEY = 'sheetsSpreadsheetId';
 const SPREADSHEET_TITLE_KEY = 'sheetsSpreadsheetTitle';
+// Deliberately NOT cleared by disconnect() (unlike SPREADSHEET_ID_KEY/CURSOR_KEY) — it
+// needs to survive a disconnect so finishConnecting can still tell whether the next
+// spreadsheet connected to is the same one or a genuinely different destination.
+const LAST_PUSHED_SPREADSHEET_ID_KEY = 'lastPushedSpreadsheetId';
 const CURSOR_KEY = 'sheetsRowCursor';
 
 let status: SyncStatus = {
@@ -98,10 +102,27 @@ export async function loadConnectionState(db: BudgetDB): Promise<void> {
   await refreshBackupStatus(db);
 }
 
+/**
+ * `synced: 1` on an event only ever meant "pushed to whatever spreadsheet this device
+ * was connected to at the time" — it's not scoped to a particular spreadsheet. So
+ * connecting to a genuinely different spreadsheet than the one this device last pushed
+ * to (a brand-new one, or an existing one some other device set up) needs every local
+ * event marked unsynced again, or the new destination would silently stay missing all
+ * of this device's pre-existing history forever, even though the app's own local view
+ * of that data is completely unaffected (it's read from the local database, not the
+ * spreadsheet) — which is exactly why the app can still show old transactions while a
+ * freshly connected, blank spreadsheet never receives them.
+ */
 async function finishConnecting(db: BudgetDB, spreadsheetId: string, title: string): Promise<void> {
+  const lastPushedRecord = await db.meta.get(LAST_PUSHED_SPREADSHEET_ID_KEY);
+  const lastPushedId = lastPushedRecord?.value as string | undefined;
+  if (lastPushedId !== undefined && lastPushedId !== spreadsheetId) {
+    await db.events.toCollection().modify({ synced: 0 });
+  }
   await db.meta.bulkPut([
     { key: SPREADSHEET_ID_KEY, value: spreadsheetId },
     { key: SPREADSHEET_TITLE_KEY, value: title },
+    { key: LAST_PUSHED_SPREADSHEET_ID_KEY, value: spreadsheetId },
   ]);
   setStatus({ connected: true, spreadsheetId, spreadsheetTitle: title, syncing: false, needsReconnect: false });
   await syncNow(db, { interactive: false });
