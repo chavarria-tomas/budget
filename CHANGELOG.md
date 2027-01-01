@@ -5,6 +5,11 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Added:** Six new Reports sections inspired by Goodbudget — Spending by payee,
+  Spending vs budget, Budget allocation, Spending by month, and Income vs spending
+  (each independent of the existing Spending by category report), plus a "Group by
+  Category/Envelope" toggle on the existing Spending by category treemap.
+
 - **Changed:** The Longevity and What-if scenarios sections are merged into one —
   your real settings now show up as the "Current" row of the same table instead of a
   separate display, and every row reports the average date among simulated paths

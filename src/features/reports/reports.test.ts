@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeNetWorthSeries, isCountedInBalance } from './netWorth';
-import { computeSpendingTreemap, computeSpendingByTag } from './treemap';
+import { computeSpendingTreemap, computeSpendingByTag, computeSpendingByPayee, computeSpendingByEnvelope } from './treemap';
 import { computeCategoryFlowSankey } from './sankey';
 import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
 import type { Transaction } from '../transactions/types';
@@ -155,6 +155,58 @@ describe('computeSpendingByTag', () => {
 
   it('returns an empty array when nothing is tagged', () => {
     expect(computeSpendingByTag([tx({ date: '2026-01-01', amountUsd: -10 })])).toEqual([]);
+  });
+});
+
+describe('computeSpendingByPayee', () => {
+  it('sums spend per payee and excludes income and transfers', () => {
+    const transactions: Transaction[] = [
+      tx({ date: '2026-01-01', amountUsd: -60, payee: 'Grocery Store' }),
+      tx({ date: '2026-01-02', amountUsd: -15, payee: 'Grocery Store' }),
+      tx({ date: '2026-01-03', amountUsd: -20, payee: 'Cafe' }),
+      tx({ date: '2026-01-04', amountUsd: -10 }), // no payee
+      tx({ date: '2026-01-05', amountUsd: 2000, payee: 'Employer' }), // income, ignored
+      tx({ date: '2026-01-06', amountUsd: -40, isTransfer: true, payee: 'Cafe' }), // transfer, ignored
+    ];
+
+    expect(computeSpendingByPayee(transactions)).toEqual([
+      { name: 'Grocery Store', value: 75 },
+      { name: 'Cafe', value: 20 },
+      { name: 'No payee', value: 10 },
+    ]);
+  });
+});
+
+describe('computeSpendingByEnvelope', () => {
+  it('sums spend per envelope (not collapsed up to category) and excludes income and transfers', () => {
+    const envelopeNameBySeriesId = new Map([
+      ['env-rent', 'Rent'],
+      ['env-utilities', 'Utilities'],
+    ]);
+    const transactions: Transaction[] = [
+      tx({
+        date: '2026-01-01',
+        amountUsd: -1500,
+        splits: [{ envelopeId: 'env-rent', amountOriginal: -1500, amountUsd: -1500 }],
+      }),
+      tx({
+        date: '2026-01-02',
+        amountUsd: -80,
+        splits: [{ envelopeId: 'env-utilities', amountOriginal: -80, amountUsd: -80 }],
+      }),
+      tx({ date: '2026-01-03', amountUsd: 3000, splits: [] }), // income, ignored
+      tx({
+        date: '2026-01-04',
+        amountUsd: -500,
+        isTransfer: true,
+        splits: [{ envelopeId: 'env-rent', amountOriginal: -500, amountUsd: -500 }],
+      }), // transfer, ignored
+    ];
+
+    expect(computeSpendingByEnvelope(transactions, envelopeNameBySeriesId)).toEqual([
+      { name: 'Rent', value: 1500 },
+      { name: 'Utilities', value: 80 },
+    ]);
   });
 });
 
