@@ -5,10 +5,16 @@ history for full implementation detail.
 
 ## 2027-01-01
 
-- **Changed:** "Add category" now sits right next to "Add envelope" on the Envelopes
-  page, instead of only inside the collapsed "Manage categories" section — creating a
-  bare category no longer requires opening that section first.
-- **Fixed:** Deleting a category in "Manage categories" fired the delete without
+- **Changed:** Removed the standalone "Add category" button and the "Manage
+  categories" section added earlier today — a category with no envelope anywhere
+  isn't a separate thing this app tracks. Creating a category is just budgeting a new
+  name via "Add envelope" (leave the budget blank — it shows up as an ordinary
+  envelope tagged "no budget set"), and every envelope row now has its own "Edit
+  category" link (rename, reparent, or delete the underlying category), not just
+  grouped parents. A category that loses its last envelope has nowhere left to attach
+  that link to, so it's surfaced in a small "No envelope left anywhere for" list below
+  Add envelope instead of becoming invisible.
+- **Fixed:** Deleting a category fired the delete without
   waiting for it, and the "is this actually safe to delete" check only ever lived in
   the UI's disabled-button state — so if that state was even briefly stale, a delete
   could go through while still referenced, or silently fail and leave the row looking

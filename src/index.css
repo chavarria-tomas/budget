@@ -96,11 +96,6 @@ select {
   margin-bottom: 0.75rem;
 }
 
-.button-row {
-  display: flex;
-  gap: 0.5rem;
-}
-
 .field-row label {
   min-width: 90px;
   color: var(--ink-muted);
@@ -467,22 +462,12 @@ select {
   margin-top: 0.75rem;
 }
 
-.category-management {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.75rem 1rem;
+.orphan-categories {
   margin-top: 1.5rem;
-  background: var(--surface);
 }
 
-.category-management summary {
-  cursor: pointer;
-  color: var(--ink-muted);
-  font-size: 0.9rem;
-}
-
-.category-management > :not(summary) {
-  margin-top: 0.75rem;
+.orphan-categories > .hint {
+  margin-bottom: 0.5rem;
 }
 
 .projection-summary {

@@ -100,6 +100,16 @@ export default function EnvelopeList({
         </div>
       );
     }
+    // Same in-place replacement, keyed by category instead of envelope — this is how
+    // a standalone or child category (one with no group header of its own) reaches
+    // CategoryForm's rename/reparent/delete at all.
+    if (categoryEditForm && envelope.categoryId === editingCategoryId) {
+      return (
+        <div className={`envelope-row${readOnly ? '' : ' envelope-card'} envelope-row-editing`} key={envelope.id}>
+          {categoryEditForm}
+        </div>
+      );
+    }
 
     const target = envelope.savingsTarget;
     // No budgeted amount and not a savings goal — this envelope exists purely to track
@@ -132,6 +142,18 @@ export default function EnvelopeList({
         >
           Delete
         </button>
+        {onEditCategory && (
+          <button
+            type="button"
+            className="secondary-link"
+            onClick={() => {
+              const category = categoryById.get(envelope.categoryId);
+              if (category) onEditCategory(category);
+            }}
+          >
+            Edit category
+          </button>
+        )}
       </span>
     );
 
