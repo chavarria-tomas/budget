@@ -3,6 +3,7 @@ import { BudgetDB } from '../../core/db/schema';
 import { appendEvent } from '../../core/events/append';
 import {
   createTransaction,
+  deleteAllTransactions,
   retryFxForTransaction,
   resolvePendingTransactions,
   markFxOriginalOnly,
@@ -155,5 +156,36 @@ describe('retryFxForTransaction / resolvePendingTransactions', () => {
     const resolvedCount = await resolvePendingTransactions(db);
     expect(resolvedCount).toBe(0);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('deleteAllTransactions', () => {
+  it('removes every transaction but leaves the category that held them', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const categoryId = await makeCategory('Groceries');
+    await createTransaction(db, {
+      date: '2026-01-15',
+      amountOriginal: -10,
+      currency: 'USD',
+      splits: [{ categoryId, amountOriginal: -10 }],
+      isTransfer: false,
+    });
+    await createTransaction(db, {
+      date: '2026-01-16',
+      amountOriginal: -20,
+      currency: 'USD',
+      splits: [{ categoryId, amountOriginal: -20 }],
+      isTransfer: false,
+    });
+
+    const deleted = await deleteAllTransactions(db);
+
+    expect(deleted).toBe(2);
+    expect(await db.transactions.count()).toBe(0);
+    expect(await db.categories.get(categoryId)).toBeDefined();
+  });
+
+  it('returns 0 and does nothing when there are no transactions', async () => {
+    expect(await deleteAllTransactions(db)).toBe(0);
   });
 });

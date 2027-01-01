@@ -2,6 +2,7 @@ import PinSettings from './PinSettings';
 import CsvSettings from '../csv/CsvSettings';
 import SyncSettings from './SyncSettings';
 import CurrencySettings from './CurrencySettings';
+import DangerZone from './DangerZone';
 
 export default function SettingsPage() {
   return (
@@ -11,6 +12,7 @@ export default function SettingsPage() {
       <CurrencySettings />
       <PinSettings />
       <CsvSettings />
+      <DangerZone />
     </div>
   );
 }

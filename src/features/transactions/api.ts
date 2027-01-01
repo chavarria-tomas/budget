@@ -81,6 +81,21 @@ export async function deleteTransaction(db: BudgetDB, id: string): Promise<void>
   await appendEvent(db, 'transaction', id, 'delete', {});
 }
 
+/**
+ * Deletes every transaction via normal delete events (so the removal syncs to other
+ * devices/Sheets like any other edit) while leaving envelopes, categories, accounts,
+ * and recurring rules untouched. Sequential, matching importCsv's bulk-write pattern,
+ * rather than Promise.all, since each appendEvent call already serializes on shared
+ * Dexie tables.
+ */
+export async function deleteAllTransactions(db: BudgetDB): Promise<number> {
+  const ids = await db.transactions.toCollection().primaryKeys();
+  for (const id of ids) {
+    await appendEvent(db, 'transaction', id as string, 'delete', {});
+  }
+  return ids.length;
+}
+
 /** Retries FX resolution for one pending transaction. Returns whether it resolved. */
 export async function retryFxForTransaction(db: BudgetDB, id: string): Promise<boolean> {
   const tx = await db.transactions.get(id);

@@ -3,6 +3,13 @@
 Notable changes to the budget app, newest first. Each entry is user-facing — see git
 history for full implementation detail.
 
+## 2027-01-01
+
+- **Added:** A "Danger zone" section in Settings can now permanently delete all
+  transaction history in one confirmed action, while leaving envelopes, categories,
+  accounts, and recurring rules untouched — useful for starting to track in earnest
+  without losing the budget structure already set up.
+
 ## 2026-12-31
 
 - **Fixed:** Several money values only showed their currency code when it happened to
