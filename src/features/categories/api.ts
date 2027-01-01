@@ -4,11 +4,28 @@ import type { Category } from './types';
 import type { Envelope } from '../envelopes/types';
 import type { Transaction } from '../transactions/types';
 import type { RecurringRule } from '../recurring/types';
+import { UNCATEGORIZED_CATEGORY_ID, UNCATEGORIZED_CATEGORY_NAME } from './constants';
 
 export async function createCategory(db: BudgetDB, name: string): Promise<string> {
   const id = crypto.randomUUID();
   await appendEvent(db, 'category', id, 'create', { id, name });
   return id;
+}
+
+/**
+ * Called once at app startup (see App.tsx) — mirrors ensureSeedAccounts. Every device
+ * always has at least one category to fall back to: TransactionForm already resolves
+ * a left-blank category split to "Uncategorized" by name, and EnvelopeForm's "pick an
+ * existing category" dropdown has somewhere to start from fresh, rather than landing
+ * on "no categories yet" the very first time the app is ever opened.
+ */
+export async function ensureUncategorizedCategory(db: BudgetDB): Promise<void> {
+  const existing = await db.categories.get(UNCATEGORIZED_CATEGORY_ID);
+  if (existing) return;
+  await appendEvent(db, 'category', UNCATEGORIZED_CATEGORY_ID, 'create', {
+    id: UNCATEGORIZED_CATEGORY_ID,
+    name: UNCATEGORIZED_CATEGORY_NAME,
+  });
 }
 
 export async function findCategoryByName(db: BudgetDB, name: string) {

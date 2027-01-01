@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import { todayISO, currentPeriod } from '../../core/period';
 import { getOrCreateCategory } from '../categories/api';
+import { UNCATEGORIZED_CATEGORY_NAME } from '../categories/constants';
 import CategoryPicker from '../categories/CategoryPicker';
 import { STOCKS_ACCOUNT_ID, ACCOUNT_401K_ID } from '../accounts/constants';
 import { createTransaction, updateTransaction, type TransactionFormInput } from './api';
@@ -150,7 +151,7 @@ export default function TransactionForm({ editing, categoryNameById, onDone, def
 
     const resolvedSplits = await Promise.all(
       splits.map(async (s) => ({
-        categoryId: await getOrCreateCategory(db, s.categoryName.trim() || 'Uncategorized'),
+        categoryId: await getOrCreateCategory(db, s.categoryName.trim() || UNCATEGORIZED_CATEGORY_NAME),
         amountOriginal: splits.length === 1 ? amountOriginal : Math.abs(Number(s.amount)) * sign,
       })),
     );

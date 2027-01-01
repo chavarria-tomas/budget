@@ -11,7 +11,9 @@ import {
   describeCategoryUsage,
   deleteCategory,
   CategoryInUseError,
+  ensureUncategorizedCategory,
 } from './api';
+import { UNCATEGORIZED_CATEGORY_ID, UNCATEGORIZED_CATEGORY_NAME } from './constants';
 import type { Category } from './types';
 import type { Envelope } from '../envelopes/types';
 import type { Transaction } from '../transactions/types';
@@ -227,5 +229,20 @@ describe('deleteCategory', () => {
     await updateCategory(db, childId, { parentCategoryId: parentId });
     await expect(deleteCategory(db, parentId)).rejects.toThrow(CategoryInUseError);
     expect(await db.categories.get(parentId)).toBeDefined();
+  });
+});
+
+describe('ensureUncategorizedCategory', () => {
+  it('creates the Uncategorized category at its fixed id when none exists yet', async () => {
+    await ensureUncategorizedCategory(db);
+    const category = await db.categories.get(UNCATEGORIZED_CATEGORY_ID);
+    expect(category?.name).toBe(UNCATEGORIZED_CATEGORY_NAME);
+  });
+
+  it('is a no-op if it already exists, rather than appending a redundant event every launch', async () => {
+    await ensureUncategorizedCategory(db);
+    await ensureUncategorizedCategory(db);
+    const events = await db.events.where('entityId').equals(UNCATEGORIZED_CATEGORY_ID).toArray();
+    expect(events).toHaveLength(1);
   });
 });

@@ -5,6 +5,13 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Added:** A default "Uncategorized" category now exists from first launch — every
+  device seeds it automatically, the same way the default accounts are seeded. Since
+  "Add envelope" now only picks from existing categories, a brand-new install always
+  has at least this one to start from instead of hitting "no categories yet" before
+  ever visiting "Add category". Transactions left uncategorized already fell back to
+  a category named this; it's just real and visible now instead of appearing the
+  first time that happened.
 - **Changed:** Categories and envelopes are distinct again: a category is only ever
   created via the "Add category" button (next to "Add envelope"), and "Add envelope"
   now picks from existing categories instead of creating one by typing a new name.
