@@ -58,8 +58,8 @@ export default function CategoryForm({ category, categories, usage, onDone }: Ca
         setError(`"${name.trim()}" already exists.`);
         return;
       }
-      const id = await createCategory(db, name);
-      if (parentCategoryId) await updateCategory(db, id, { parentCategoryId });
+      // Top level only, for now — no "Group under" at creation time.
+      await createCategory(db, name);
       onDone();
       return;
     }
@@ -103,7 +103,7 @@ export default function CategoryForm({ category, categories, usage, onDone }: Ca
         <input id="cat-name" type="text" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       </div>
 
-      {eligibleParents.length > 0 && !hasChildren && (
+      {category && eligibleParents.length > 0 && !hasChildren && (
         <div className="field-row">
           <label htmlFor="cat-parent">Group under</label>
           <select id="cat-parent" value={parentCategoryId} onChange={(e) => setParentCategoryId(e.target.value)}>

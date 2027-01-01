@@ -5,6 +5,9 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Changed:** "Add category" no longer has a "Group under" field — a new category is
+  always created at the top level for now. Reparenting an existing category still
+  works from "Manage categories" → Edit.
 - **Added:** A default "Uncategorized" category now exists from first launch — every
   device seeds it automatically, the same way the default accounts are seeded. Since
   "Add envelope" now only picks from existing categories, a brand-new install always
