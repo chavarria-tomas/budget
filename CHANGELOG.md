@@ -5,6 +5,11 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Fixed:** The burn-down on Overview falsely flagged "Trending over budget" from
+  any nonzero spend at all on day one of the month/year, even well under the even
+  daily pace — it was comparing that day's spend against the ideal line's
+  before-today value instead of its after-today one.
+
 - **Added:** Six new Reports sections inspired by Goodbudget — Spending by payee,
   Spending vs budget, Budget allocation, Spending by month, and Income vs spending
   (each independent of the existing Spending by category report), plus a "Group by

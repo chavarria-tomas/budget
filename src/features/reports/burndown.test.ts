@@ -47,6 +47,32 @@ describe('computeBurndown', () => {
     expect(result.isOverPace).toBe(true);
   });
 
+  it('is not over pace from a small, well-under-average spend on day one of the period', () => {
+    // Reported bug: $38 spent on the very first day of a 31-day, $5,767 month was
+    // flagged "over pace" even though the even daily allowance is ~$186 — comparing
+    // cumulative spend (which already includes all of day one) against the ideal
+    // line's start-of-day-one value (which assumes nothing spent yet) made any
+    // nonzero spend on day one look like overspending.
+    const transactions = [tx({ date: '2027-01-01', amountUsd: -38 })];
+    const result = computeBurndown(transactions, 5767, '2027-01-01', '2027-01-31', '2027-01-01');
+    expect(result.isOverPace).toBe(false);
+  });
+
+  it('is not over pace when day-one spending lands exactly on the even daily allowance', () => {
+    // $10/day target over a 10-day (11 calendar-day) period -> day one's allowance is
+    // target/numPoints = 100/11 ≈ 9.09, so spending less than that on day one only
+    // should not trip isOverPace.
+    const transactions = [tx({ date: '2026-01-01', amountUsd: -9 })];
+    const result = computeBurndown(transactions, 100, '2026-01-01', '2026-01-11', '2026-01-01');
+    expect(result.isOverPace).toBe(false);
+  });
+
+  it('is over pace when day-one spending exceeds the even daily allowance', () => {
+    const transactions = [tx({ date: '2026-01-01', amountUsd: -50 })];
+    const result = computeBurndown(transactions, 100, '2026-01-01', '2026-01-11', '2026-01-01');
+    expect(result.isOverPace).toBe(true);
+  });
+
   it('excludes transfers and income from spend', () => {
     const transactions = [
       tx({ date: '2026-01-01', amountUsd: -1000, isTransfer: true }),

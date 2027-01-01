@@ -51,10 +51,16 @@ export function computeBurndown(
     series.push({ date, idealRemaining, actualRemaining });
   }
 
-  const lastActual = [...series].reverse().find((p) => p.actualRemaining !== null);
-  const isOverPace = lastActual ? lastActual.actualRemaining! < lastActual.idealRemaining : false;
-
   const daysElapsed = series.filter((p) => p.actualRemaining !== null).length;
+  // idealRemaining[i] marks the START of day i (nothing spent yet that day), while
+  // cumulativeSpend already includes the FULL day once it's in the series — comparing
+  // the two directly at the same index compares "before today" against "after today"
+  // and falsely flags any spending at all on day one as over pace. Comparing instead
+  // against the ideal line's value after `daysElapsed` whole days (same convention
+  // projectedTotal's dailyAverage already uses) lines both sides up on the same day.
+  const idealAfterDaysElapsed = target * (1 - daysElapsed / numPoints);
+  const isOverPace = daysElapsed > 0 ? target - cumulativeSpend < idealAfterDaysElapsed : false;
+
   const dailyAverage = daysElapsed > 0 ? cumulativeSpend / daysElapsed : 0;
   const projectedTotal = dailyAverage * numPoints;
 
