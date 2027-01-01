@@ -5,6 +5,13 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Fixed:** On the Envelopes page, a category that's both a parent (has children)
+  and has its own $0/no-spend envelope used to show that envelope as a separate row
+  right under the group header — redundant, since it carried no information beyond
+  the header's own name. That row is now skipped while it's genuinely empty; it
+  still reappears normally the moment it has real spend or an actual budget, or if
+  it stops having children. The category itself can still be edited via the group
+  header's new "Edit category" link in this case.
 - **Fixed:** Connecting to an existing, completely blank spreadsheet (one picked via
   "Connect existing" that this app never set up — no tabs of its own yet) failed with
   "Unable to parse range: Events!A2:A", since connecting assumed the Events tab it

@@ -47,6 +47,16 @@ function money(n: number): string {
   return `${sign}$${Math.abs(n).toFixed(2)}`;
 }
 
+// A parent's own envelope that's genuinely doing nothing this period (no budget, no
+// spend, not a savings goal) is indistinguishable from not having one at all — once
+// it has children, showing it as its own row right under the group header just
+// repeats the category's name for no information. Resurfaces on its own the moment
+// it picks up real spend or a budget, or if it stops having children (this is only
+// ever consulted for a unit that already has some).
+function isEmptyOwnEnvelope(c: EnvelopeComputed): boolean {
+  return !c.envelope.savingsTarget && c.envelope.budgeted === 0 && c.spent === 0;
+}
+
 export default function EnvelopeList({
   computed,
   categories,
@@ -221,7 +231,8 @@ export default function EnvelopeList({
       );
     }
 
-    const members = unit.own ? [unit.own, ...unit.children] : unit.children;
+    const ownVisible = unit.own && !isEmptyOwnEnvelope(unit.own) ? unit.own : undefined;
+    const members = ownVisible ? [ownVisible, ...unit.children] : unit.children;
     const totalBudgeted = members.reduce((sum, c) => sum + c.envelope.budgeted, 0);
     const totalSpent = members.reduce((sum, c) => sum + c.spent, 0);
     const spendRatio = totalBudgeted > 0 ? totalSpent / totalBudgeted : totalSpent > 0 ? 1 : 0;
@@ -277,7 +288,7 @@ export default function EnvelopeList({
                 </button>
               </span>
             )}
-            {!unit.own && !readOnly && onEditCategory && (
+            {!ownVisible && !readOnly && onEditCategory && (
               <button
                 type="button"
                 className="secondary-link"
@@ -391,8 +402,9 @@ export default function EnvelopeList({
                 indenting it alongside them reads as "nested under itself" (its own
                 row, labeled with the same name as the header right above it). Its
                 order among other top-level items is controlled by the group header's
-                own move buttons, not here. */}
-            {expanded && unit.own && renderRow(unit.own)}
+                own move buttons, not here. Skipped entirely while it's empty (see
+                isEmptyOwnEnvelope) — the header already stands in for it. */}
+            {expanded && unit.own && !isEmptyOwnEnvelope(unit.own) && renderRow(unit.own)}
             {expanded && unit.children.length > 0 && (
               <div className="envelope-group">
                 {unit.children.map((c, childIndex) => (
