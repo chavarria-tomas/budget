@@ -1,6 +1,6 @@
 import type { BudgetDB } from '../db/schema';
 import { getValues, updateValues, createSpreadsheetWithSheets, listSheetTitles } from '../sync/sheetsClient';
-import { deleteDriveFile } from '../sync/driveClient';
+import { deleteDriveFile, moveIntoAppFolder } from '../sync/driveClient';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_BACKUPS = 4;
@@ -32,10 +32,11 @@ export async function listBackups(db: BudgetDB): Promise<BackupRecord[]> {
 }
 
 /**
- * Copies every tab of the live spreadsheet into a brand-new backup spreadsheet (via
- * the Sheets API — never Drive — since Drive-level access was never granted for the
- * live spreadsheet, which predates the drive.file scope). Only the rotation/cleanup of
- * OLD backup files uses Drive, and only on files this app created itself.
+ * Copies every tab of the live spreadsheet into a brand-new backup spreadsheet (read
+ * via the Sheets API — never Drive — since Drive-level access was never granted for
+ * the live spreadsheet, which predates the drive.file scope). The new backup file and
+ * the rotation/cleanup of old ones both use Drive, and only ever on files this app
+ * created itself.
  */
 export async function runWeeklyBackup(
   db: BudgetDB,
@@ -53,6 +54,12 @@ export async function runWeeklyBackup(
 
   const backupTitle = `Budget Backup — ${new Date(now).toISOString().slice(0, 10)}`;
   const fileId = await createSpreadsheetWithSheets(accessToken, backupTitle, sheetTitles);
+  try {
+    await moveIntoAppFolder(accessToken, fileId);
+  } catch {
+    // intentionally ignored — organization is a nicety; the backup data itself already
+    // copied successfully regardless of where the file ends up in Drive.
+  }
   for (const { title, values } of contents) {
     if (values.length > 0) {
       await updateValues(accessToken, fileId, `${title}!A1`, values);

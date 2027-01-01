@@ -1,6 +1,7 @@
 import type { BudgetDB } from '../db/schema';
 import { getAccessToken, clearToken, AuthError } from './googleAuth';
 import { createSpreadsheet, getSpreadsheetTitle } from './sheetsClient';
+import { moveIntoAppFolder } from './driveClient';
 import { pushPendingEvents, countPendingEvents } from './pushEngine';
 import { pullNewEvents } from './pullEngine';
 import { regenerateOverview } from './overviewSheet';
@@ -112,6 +113,12 @@ export async function connectNew(db: BudgetDB, title = 'Budget'): Promise<void> 
   try {
     const token = await getAccessToken({ interactive: true });
     const spreadsheetId = await createSpreadsheet(token, title);
+    try {
+      await moveIntoAppFolder(token, spreadsheetId);
+    } catch {
+      // intentionally ignored — organization is a nicety; the spreadsheet still
+      // works fine sitting at Drive root if this fails.
+    }
     await finishConnecting(db, spreadsheetId, title);
   } catch (err) {
     setStatus({ syncing: false, lastError: err instanceof Error ? err.message : 'Failed to connect' });

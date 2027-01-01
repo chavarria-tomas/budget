@@ -83,6 +83,12 @@ export default function SyncSettings() {
           </button>
         </div>
       )}
+      {!status.connected && (
+        <p className="hint">
+          A new spreadsheet (and any weekly backups) lands in a "Budget App" folder in your Drive, not loose at the
+          top level.
+        </p>
+      )}
 
       {status.connected && (
         <div>
