@@ -33,23 +33,11 @@ history for full implementation detail.
 - **Added:** A category with no envelopes yet now also shows the "+ Add envelope to
   {category}" shortcut, same as an expanded category with some already in it.
 
-- **Changed:** What-if scenarios are now Longevity comparisons instead of Coast-FIRE
-  ones — each scenario can override annual spend, end date, assumed return, or
-  volatility, and everything left blank falls back to what's set above it.
-
-- **Added:** The What-if scenarios section now explains what "withdrawal rate" and
-  "surplus/shortfall" actually measure, and that there's no time horizon modeled
-  there (that's what Longevity is for).
-
 - **Added:** What-if scenarios can now be manually reordered with ▲/▼ buttons, same
   as categories.
-- **Fixed:** Editing a what-if scenario with a custom withdrawal rate could show a
-  long run of trailing decimals (e.g. "3.5000000000000004") instead of the clean
-  value you entered.
-
-- **Added:** The Longevity projection now explains itself — a short note on the
-  withdrawal rate it implies, why the projected balance and the success likelihood
-  can diverge so much, and the biggest levers to change the result.
+- **Fixed:** Editing a what-if scenario's percentage fields (return, volatility,
+  withdrawal rate) could show a long run of trailing decimals (e.g.
+  "3.5000000000000004") instead of the clean value you entered.
 
 - **Added:** Projections > Assumptions now has a "Reset" button next to each value to
   put it back to its default, plus a short note on why the defaults are what they are.
