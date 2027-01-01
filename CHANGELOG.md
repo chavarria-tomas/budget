@@ -5,6 +5,12 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Added:** The what-if scenarios table's column headers are now clickable to sort
+  by that column (click again to reverse).
+- **Fixed:** Editing a what-if scenario with a custom withdrawal rate could show a
+  long run of trailing decimals (e.g. "3.5000000000000004") instead of the clean
+  value you entered.
+
 - **Added:** The Longevity projection now explains itself — a short note on the
   withdrawal rate it implies, why the projected balance and the success likelihood
   can diverge so much, and the biggest levers to change the result.

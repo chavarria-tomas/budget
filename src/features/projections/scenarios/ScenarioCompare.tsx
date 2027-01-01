@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Scenario } from './types';
 import { deleteScenario } from './api';
 import { db } from '../../../core/db';
-import { computeScenarioProjection } from '../retirement';
+import { computeScenarioProjection, type ScenarioProjection } from '../retirement';
 import ConfirmDialog from '../../../ui/ConfirmDialog';
 
 interface ScenarioCompareProps {
@@ -18,6 +18,37 @@ function money(n: number): string {
   return `${sign}$${Math.abs(Math.round(n)).toLocaleString()}`;
 }
 
+type SortKey = 'name' | 'retirementDate' | 'withdrawalRate' | 'projectedPortfolio' | 'annualWithdrawal' | 'surplus';
+
+// In table column order — "Annual burn rate" is deliberately not sortable, since it's
+// the same value on every row (today's spending), not something that varies per scenario.
+const SORT_COLUMNS_BEFORE_BURN: { key: SortKey; label: string }[] = [
+  { key: 'name', label: 'Scenario' },
+  { key: 'retirementDate', label: 'Retirement date' },
+  { key: 'withdrawalRate', label: 'Withdrawal rate' },
+  { key: 'projectedPortfolio', label: 'Projected portfolio' },
+  { key: 'annualWithdrawal', label: 'Annual withdrawal' },
+];
+const SURPLUS_COLUMN: { key: SortKey; label: string } = { key: 'surplus', label: 'Surplus / shortfall' };
+
+function sortValue(p: ScenarioProjection, key: SortKey): string | number {
+  switch (key) {
+    case 'name':
+      return p.scenario.name;
+    case 'retirementDate':
+      // Unset means "today" — sorts before any actual future date.
+      return p.scenario.retirementDate ?? '';
+    case 'withdrawalRate':
+      return p.withdrawalRate;
+    case 'projectedPortfolio':
+      return p.projectedPortfolio;
+    case 'annualWithdrawal':
+      return p.annualWithdrawal;
+    case 'surplus':
+      return p.surplus;
+  }
+}
+
 export default function ScenarioCompare({
   scenarios,
   currentPortfolio,
@@ -26,14 +57,42 @@ export default function ScenarioCompare({
   onEdit,
 }: ScenarioCompareProps) {
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | undefined>(undefined);
+  const [sortKey, setSortKey] = useState<SortKey>('name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   if (scenarios.length === 0) {
     return <p>No saved scenarios yet — add one below to compare what-ifs side by side.</p>;
   }
 
-  const projections = scenarios.map((s) =>
-    computeScenarioProjection(s, currentPortfolio, annualBurnRate, assumedAnnualReturn),
-  );
+  function toggleSort(key: SortKey) {
+    if (key === sortKey) {
+      setSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir('asc');
+    }
+  }
+
+  function renderSortHeader(key: SortKey, label: string) {
+    return (
+      <th key={key}>
+        <button type="button" className="sort-th" onClick={() => toggleSort(key)}>
+          {label}
+          {sortKey === key && <span aria-hidden="true"> {sortDir === 'asc' ? '▲' : '▼'}</span>}
+        </button>
+      </th>
+    );
+  }
+
+  const projections = scenarios
+    .map((s) => computeScenarioProjection(s, currentPortfolio, annualBurnRate, assumedAnnualReturn))
+    .sort((a, b) => {
+      const av = sortValue(a, sortKey);
+      const bv = sortValue(b, sortKey);
+      const cmp =
+        typeof av === 'string' && typeof bv === 'string' ? av.localeCompare(bv) : (av as number) - (bv as number);
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
 
   return (
     <>
@@ -49,13 +108,9 @@ export default function ScenarioCompare({
     <table className="scenario-table">
       <thead>
         <tr>
-          <th>Scenario</th>
-          <th>Retirement date</th>
-          <th>Withdrawal rate</th>
-          <th>Projected portfolio</th>
-          <th>Annual withdrawal</th>
+          {SORT_COLUMNS_BEFORE_BURN.map(({ key, label }) => renderSortHeader(key, label))}
           <th>Annual burn rate</th>
-          <th>Surplus / shortfall</th>
+          {renderSortHeader(SURPLUS_COLUMN.key, SURPLUS_COLUMN.label)}
           <th></th>
         </tr>
       </thead>

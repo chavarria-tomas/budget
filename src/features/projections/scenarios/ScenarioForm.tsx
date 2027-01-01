@@ -14,11 +14,17 @@ interface ScenarioFormProps {
   onDone: () => void;
 }
 
+// A stored fraction like 0.035 displayed as a percentage (×100) can pick up IEEE-754
+// noise (3.5000000000000004) — round to a sane number of decimal places for display.
+function asPercentString(fraction: number): string {
+  return String(Math.round(fraction * 100_000) / 1000);
+}
+
 export default function ScenarioForm({ editing, onDone }: ScenarioFormProps) {
   const [name, setName] = useState(editing?.name ?? '');
   const [strategy, setStrategy] = useState<WithdrawalStrategy>(editing?.withdrawalStrategy ?? 'preserve-capital');
   const [customRate, setCustomRate] = useState(
-    editing?.customWithdrawalRate ? String(editing.customWithdrawalRate * 100) : '4',
+    editing?.customWithdrawalRate ? asPercentString(editing.customWithdrawalRate) : '4',
   );
   const [retirementDate, setRetirementDate] = useState(editing?.retirementDate ?? '');
   const [error, setError] = useState<string | null>(null);
