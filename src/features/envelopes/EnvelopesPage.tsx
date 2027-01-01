@@ -10,6 +10,7 @@ import { categoryUsage } from '../categories/api';
 import EnvelopeForm from './EnvelopeForm';
 import EnvelopeList from './EnvelopeList';
 import CategoryForm from '../categories/CategoryForm';
+import CategoryList from '../categories/CategoryList';
 import type { Envelope } from './types';
 import type { Category } from '../categories/types';
 
@@ -22,6 +23,7 @@ export default function EnvelopesPage() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Envelope | undefined>(undefined);
   const [editingCategory, setEditingCategory] = useState<Category | undefined>(undefined);
+  const [showCategoryCreate, setShowCategoryCreate] = useState(false);
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState('');
   const [goalCurrencyInput, setGoalCurrencyInput] = useState('');
@@ -117,7 +119,6 @@ export default function EnvelopesPage() {
     <EnvelopeForm
       period={period}
       editing={editing}
-      editingCategoryName={editing ? categoryNameById.get(editing.categoryId) : undefined}
       categories={categories ?? []}
       allEnvelopes={allEnvelopes ?? []}
       yearlyGoalAmount={yearlyGoal?.targetAmountUsd ?? undefined}
@@ -126,13 +127,6 @@ export default function EnvelopesPage() {
     />
   ) : null;
 
-  // A category can outlive every envelope that ever referenced it (e.g. its only
-  // envelope got deleted) — with nothing left pointing at it, it has no row anywhere
-  // in EnvelopeList to hang an "Edit category" link off of, so without this it'd be
-  // invisible and permanently stuck. `categoryUsage` leaves a category out of the map
-  // entirely once nothing references it at all, which is exactly "orphaned" here.
-  const orphanCategories = (categories ?? []).filter((c) => !categoryUsageById.get(c.id));
-
   const categoryEditForm = editingCategory ? (
     <CategoryForm
       category={editingCategory}
@@ -140,6 +134,10 @@ export default function EnvelopesPage() {
       usage={categoryUsageById.get(editingCategory.id)}
       onDone={handleCategoryDone}
     />
+  ) : null;
+
+  const categoryCreateForm = showCategoryCreate ? (
+    <CategoryForm categories={categories ?? []} onDone={() => setShowCategoryCreate(false)} />
   ) : null;
 
   return (
@@ -239,43 +237,36 @@ export default function EnvelopesPage() {
         onEdit={handleEdit}
         editingEnvelopeId={editing?.id}
         editForm={editing ? envelopeForm : undefined}
-        onEditCategory={handleEditCategory}
-        editingCategoryId={editingCategory?.id}
-        categoryEditForm={editingCategory ? categoryEditForm : undefined}
       />
 
       {!editing &&
         (showForm ? (
           envelopeForm
         ) : (
-          <button type="button" onClick={() => setShowForm(true)}>
-            Add envelope
-          </button>
+          <div className="button-row">
+            <button type="button" onClick={() => setShowForm(true)}>
+              Add envelope
+            </button>
+            {!editingCategory && !showCategoryCreate && (
+              <button type="button" onClick={() => setShowCategoryCreate(true)}>
+                Add category
+              </button>
+            )}
+          </div>
         ))}
 
-      {orphanCategories.length > 0 && (
-        <div className="orphan-categories">
-          <p className="hint">No envelope left anywhere for:</p>
-          {orphanCategories.map((category) =>
-            editingCategory?.id === category.id ? (
-              <div className="envelope-row envelope-card envelope-row-editing" key={category.id}>
-                {categoryEditForm}
-              </div>
-            ) : (
-              <div className="envelope-row envelope-card" key={category.id}>
-                <div className="top-line">
-                  <span className="cat-name">{category.name}</span>
-                  <span className="actions">
-                    <button type="button" className="secondary-link" onClick={() => handleEditCategory(category)}>
-                      Edit category
-                    </button>
-                  </span>
-                </div>
-              </div>
-            ),
-          )}
-        </div>
-      )}
+      {!editing && !editingCategory && showCategoryCreate && categoryCreateForm}
+
+      <details className="category-management">
+        <summary>Manage categories</summary>
+        <CategoryList
+          categories={categories ?? []}
+          usageById={categoryUsageById}
+          onEdit={handleEditCategory}
+          editingCategoryId={editingCategory?.id}
+          editForm={editingCategory ? categoryEditForm : undefined}
+        />
+      </details>
     </div>
   );
 }

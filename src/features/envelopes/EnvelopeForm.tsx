@@ -1,8 +1,6 @@
-import { useState, useEffect, useRef, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
-import CategoryPicker from '../categories/CategoryPicker';
-import { getOrCreateCategory, renameCategory, findCategoryByName, updateCategory } from '../categories/api';
 import type { Category } from '../categories/types';
 import { upsertEnvelope } from './api';
 import type { Envelope } from './types';
@@ -13,7 +11,6 @@ import type { RecurringRule } from '../recurring/types';
 interface EnvelopeFormProps {
   period: string;
   editing?: Envelope;
-  editingCategoryName?: string;
   categories: Category[];
   allEnvelopes: Envelope[];
   yearlyGoalAmount?: number;
@@ -24,14 +21,16 @@ interface EnvelopeFormProps {
 export default function EnvelopeForm({
   period,
   editing,
-  editingCategoryName,
   categories,
   allEnvelopes,
   yearlyGoalAmount,
   defaultCurrency,
   onDone,
 }: EnvelopeFormProps) {
-  const [categoryName, setCategoryName] = useState(editingCategoryName ?? '');
+  // A category is a separate, deliberately-created thing (see CategoryForm) — this
+  // form only ever picks one of the existing ones, never creates or renames.
+  const [categoryId, setCategoryId] = useState(editing?.categoryId ?? '');
+  const sortedCategories = categories.slice().sort((a, b) => a.name.localeCompare(b.name));
   const [budgeted, setBudgeted] = useState(
     editing ? String(editing.budgetedOriginal ?? editing.budgeted) : '',
   );
@@ -46,26 +45,6 @@ export default function EnvelopeForm({
     editing?.savingsTarget ? String(editing.savingsTarget.amount) : '',
   );
   const [targetDate, setTargetDate] = useState(editing?.savingsTarget?.targetDate ?? '');
-  const [parentCategoryId, setParentCategoryId] = useState(
-    editing ? (categories.find((c) => c.id === editing.categoryId)?.parentCategoryId ?? '') : '',
-  );
-  // When creating a brand-new envelope (not editing), `categoryName` starts blank —
-  // there's nothing to seed `parentCategoryId` from at mount. But the moment it's
-  // typed/picked to match an EXISTING category, the "Group under" field must reflect
-  // that category's real current parent, not stay stuck at '' — otherwise submitting
-  // unconditionally writes parentCategoryId: undefined below, silently detaching an
-  // already-parented category the instant you add another period's envelope for it
-  // without re-picking its parent by hand. Gated on the name actually changing (not
-  // on `categories` by reference, which the parent re-creates every render) so it
-  // only overwrites a manual dropdown choice in response to the name changing, not
-  // on unrelated re-renders.
-  const lastSyncedCategoryNameRef = useRef(categoryName);
-  useEffect(() => {
-    if (editing || categoryName === lastSyncedCategoryNameRef.current) return;
-    lastSyncedCategoryNameRef.current = categoryName;
-    const match = categories.find((c) => c.name.trim().toLowerCase() === categoryName.trim().toLowerCase());
-    setParentCategoryId(match?.parentCategoryId && match.parentCategoryId !== match.id ? match.parentCategoryId : '');
-  }, [categoryName, categories, editing]);
   // Only offered when creating a new envelope — an existing envelope's category may
   // already have any number of recurring rules tied to it, so there's no single rule
   // to "sync" here, and re-offering this on every edit would just invite duplicates.
@@ -101,29 +80,12 @@ export default function EnvelopeForm({
       ? projectedYearTotal - yearlyGoalAmount
       : 0;
 
-  // One level of nesting only: a category that already has a parent can't itself be
-  // chosen as a parent — which also rules out cycles, since anything that's currently
-  // a child of this category already has a parent (this one) and is excluded too.
-  // Resolved by name (not just `editing`) so re-creating an envelope for a category
-  // that already exists — e.g. recreating a deleted "container" entry — still
-  // excludes that category from its own parent list, instead of letting it become
-  // its own parent.
-  const currentCategoryId = editing
-    ? editing.categoryId
-    : categories.find((c) => c.name.trim().toLowerCase() === categoryName.trim().toLowerCase())?.id;
-  const eligibleParents = categories.filter((c) => c.id !== currentCategoryId && !c.parentCategoryId);
-  // A category that already has children of its own can't be given a parent — that
-  // would make a 2-level chain (grandparent → this → its children).
-  const currentHasChildren = currentCategoryId
-    ? categories.some((c) => c.parentCategoryId === currentCategoryId)
-    : false;
-
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
 
-    if (!categoryName.trim()) {
-      setError('Pick or create a category.');
+    if (!editing && !categoryId) {
+      setError('Pick a category.');
       return;
     }
     if (hasTarget && isYearly && !(Number(targetAmount) > 0)) {
@@ -155,25 +117,9 @@ export default function EnvelopeForm({
       }
     }
 
-    // Editing an existing envelope must rename its category in place rather than
-    // resolving the (possibly changed) name via getOrCreateCategory — that path looks
-    // up by name, finds no match for a genuinely new name, and creates a *new*
-    // category instead of renaming, silently orphaning the original one.
-    let categoryId: string;
-    if (editing) {
-      categoryId = editing.categoryId;
-      if (categoryName.trim() !== (editingCategoryName ?? '').trim()) {
-        const collision = await findCategoryByName(db, categoryName);
-        if (collision && collision.id !== categoryId) {
-          setError(`"${categoryName.trim()}" is already a different category — merging isn't supported yet.`);
-          return;
-        }
-        await renameCategory(db, categoryId, categoryName);
-      }
-    } else {
-      categoryId = await getOrCreateCategory(db, categoryName);
-    }
-    await updateCategory(db, categoryId, { parentCategoryId: parentCategoryId || undefined });
+    // An existing envelope's category is fixed — reassigning it to a different
+    // category isn't something this form does (see CategoryForm for renaming it).
+    const resolvedCategoryId = editing ? editing.categoryId : categoryId;
 
     const savingsTarget = hasTarget
       ? {
@@ -184,7 +130,7 @@ export default function EnvelopeForm({
       : undefined;
 
     await upsertEnvelope(db, {
-      categoryId,
+      categoryId: resolvedCategoryId,
       period,
       budgetedOriginal,
       currency: currency.trim().toUpperCase() || defaultCurrency,
@@ -194,7 +140,7 @@ export default function EnvelopeForm({
     if (!editing && addRecurring) {
       await upsertRecurringRule(db, undefined, {
         payee: recurringPayee || undefined,
-        categoryId,
+        categoryId: resolvedCategoryId,
         amountOriginal: recurringAmountNum,
         currency: currency.trim().toUpperCase() || defaultCurrency,
         frequency: { unit: recurringUnit, interval: recurringIntervalNum },
@@ -210,22 +156,23 @@ export default function EnvelopeForm({
     <form onSubmit={handleSubmit} className="envelope-form">
       <div className="field-row">
         <label htmlFor="env-category">Category</label>
-        <CategoryPicker id="env-category" value={categoryName} onChange={setCategoryName} />
-      </div>
-
-      {eligibleParents.length > 0 && !currentHasChildren && (
-        <div className="field-row">
-          <label htmlFor="env-parent">Group under</label>
-          <select id="env-parent" value={parentCategoryId} onChange={(e) => setParentCategoryId(e.target.value)}>
-            <option value="">(none — top level)</option>
-            {eligibleParents.map((c) => (
+        {editing ? (
+          <span>{categories.find((c) => c.id === editing.categoryId)?.name ?? '—'}</span>
+        ) : sortedCategories.length === 0 ? (
+          <span className="hint">No categories yet — add one via "Add category" first.</span>
+        ) : (
+          <select id="env-category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            <option value="" disabled>
+              Select a category
+            </option>
+            {sortedCategories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
           </select>
-        </div>
-      )}
+        )}
+      </div>
 
       {!(hasTarget && isYearly) && (
         <div className="field-row">
