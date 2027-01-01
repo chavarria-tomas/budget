@@ -119,7 +119,7 @@ export default function TransactionForm({
     setSplits(splits.filter((_, i) => i !== index));
   }
 
-  // Suggest a category from the last time this payee was used — only when there's a
+  // Suggest an envelope from the last time this payee was used — only when there's a
   // single, still-empty split, so it never clobbers something the user already picked.
   function handlePayeeBlur() {
     if (editing || splits.length !== 1 || splits[0].envelopeName.trim()) return;
@@ -280,7 +280,7 @@ export default function TransactionForm({
           </div>
         ))}
         <button type="button" onClick={addSplit}>
-          + Split across another category
+          + Split across another envelope
         </button>
         {showAllocationHint && (
           <p className={centsEqual(splitTotal, totalAmount) ? 'hint' : 'form-error'}>

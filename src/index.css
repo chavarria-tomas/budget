@@ -297,6 +297,60 @@ select {
   width: 6em;
 }
 
+/* Custom typeahead dropdown (EnvelopePicker) — replaces a native <datalist>, which
+   iOS Safari barely renders at all. flex: 1 lets it take the row's remaining space
+   (the split-amount/remove controls keep their own fixed widths beside it), and the
+   position: relative anchors the suggestion list directly below the input. */
+.envelope-picker {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.envelope-picker input {
+  width: 100%;
+}
+
+.envelope-picker-suggestions {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.envelope-picker-suggestions li {
+  margin: 0;
+}
+
+.envelope-picker-suggestions button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.envelope-picker-suggestions button:hover,
+.envelope-picker-suggestions button:focus-visible {
+  background: var(--surface);
+  color: var(--accent);
+}
+
 .form-error {
   color: var(--negative);
 }

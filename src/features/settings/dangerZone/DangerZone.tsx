@@ -5,7 +5,7 @@ import { deleteAllTransactions } from '../../transactions/api';
 import { deleteAllLocalData } from './resetLocalData';
 import ConfirmDialog from '../../../ui/ConfirmDialog';
 
-const RESET_PHRASE = 'DELETE EVERYTHING';
+const RESET_PHRASE = 'delete';
 
 export default function DangerZone() {
   const count = useLiveQuery(() => db.transactions.count(), []);
@@ -70,13 +70,13 @@ export default function DangerZone() {
           value={resetPhraseInput}
           onChange={(e) => setResetPhraseInput(e.target.value)}
           placeholder={`Type "${RESET_PHRASE}" to confirm`}
-          aria-label="Type DELETE EVERYTHING to confirm"
+          aria-label={`Type ${RESET_PHRASE} to confirm`}
           disabled={resetting}
         />
         <button
           type="button"
           className="button-danger"
-          disabled={resetPhraseInput !== RESET_PHRASE || resetting}
+          disabled={resetPhraseInput.trim().toLowerCase() !== RESET_PHRASE || resetting}
           onClick={() => void handleResetEverything()}
         >
           {resetting ? 'Deleting…' : 'Delete all local data'}

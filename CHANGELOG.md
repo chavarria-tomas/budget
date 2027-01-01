@@ -5,6 +5,15 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Fixed:** The envelope field's typeahead on a transaction now actually shows
+  suggestions on mobile. It used to rely on a native `<datalist>`, which iOS Safari
+  barely renders at all — a custom dropdown replaces it and works the same on every
+  device.
+- **Changed:** "Split across another category" now reads "Split across another
+  envelope" on the transaction form, matching the rest of the app's wording.
+- **Changed:** The "delete everything" confirmation in Settings now just asks you to
+  type "delete" (any case) instead of "DELETE EVERYTHING".
+
 - **Fixed:** A crash ("Unexpected Application Error") hitting anyone who hadn't
   opened the app since before today's envelope-naming change — any envelope whose
   last edit predates that change had no name or series id recorded at all, which

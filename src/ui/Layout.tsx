@@ -1,5 +1,4 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import EnvelopeDatalist from '../features/envelopes/EnvelopeDatalist';
 import UpdateBanner from './UpdateBanner';
 import './Layout.css';
 
@@ -54,7 +53,6 @@ export default function Layout() {
         </Link>
       </nav>
 
-      <EnvelopeDatalist />
       <UpdateBanner />
     </div>
   );
