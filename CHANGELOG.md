@@ -5,6 +5,14 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Fixed:** A crash ("Unexpected Application Error") hitting anyone who hadn't
+  opened the app since before today's envelope-naming change — any envelope whose
+  last edit predates that change had no name or series id recorded at all, which
+  broke the very first screen that tried to sort envelopes by name. Those old
+  envelopes are now automatically backfilled on launch (name taken from their
+  category, since that's what the envelope was effectively named before), so
+  existing budgets and history are preserved rather than lost.
+
 - **Fixed:** Connecting sync to an existing Google Sheet (one this app never created)
   now always creates its Overview tab right away, same as a brand-new spreadsheet
   already did. Previously only the Events tab was guaranteed — Overview depended on

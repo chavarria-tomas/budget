@@ -1,6 +1,8 @@
 import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest';
 import { BudgetDB } from '../../core/db/schema';
-import { upsertEnvelope, retryEnvelopeFx, copyEnvelopesToPeriod, listEnvelopeSeries } from './api';
+import { upsertEnvelope, retryEnvelopeFx, copyEnvelopesToPeriod, listEnvelopeSeries, backfillEnvelopeIdentity } from './api';
+import { createCategory } from '../categories/api';
+import type { Envelope } from './types';
 
 let db: BudgetDB;
 let dbCounter = 0;
@@ -231,5 +233,51 @@ describe('listEnvelopeSeries', () => {
 
     const series = await listEnvelopeSeries(db);
     expect(series).toEqual([{ seriesId: original.seriesId, name: 'Food', categoryId: 'cat-a' }]);
+  });
+});
+
+describe('backfillEnvelopeIdentity', () => {
+  // Simulates a row whose last recorded event predates the "envelopes get their own
+  // name/series" redesign — materialized straight into the table (bypassing
+  // upsertEnvelope, which always writes both fields today) rather than through an
+  // event, since that's exactly the shape old event-sourced history actually
+  // produces: no `name`, no `seriesId` key at all, even though the Envelope type
+  // claims both are always present.
+  function legacyEnvelope(id: string, categoryId: string): Envelope {
+    return { id, categoryId, period: '2026-11', budgeted: 100 } as unknown as Envelope;
+  }
+
+  it('backfills seriesId from the row\'s own id and name from its category', async () => {
+    const categoryId = await createCategory(db, 'Groceries');
+    await db.envelopes.add(legacyEnvelope('legacy-1', categoryId));
+
+    await backfillEnvelopeIdentity(db);
+
+    const fixed = await db.envelopes.get('legacy-1');
+    expect(fixed?.seriesId).toBe('legacy-1');
+    expect(fixed?.name).toBe('Groceries');
+  });
+
+  it('falls back to a generic name when the category no longer exists', async () => {
+    await db.envelopes.add(legacyEnvelope('legacy-2', 'missing-category'));
+
+    await backfillEnvelopeIdentity(db);
+
+    expect((await db.envelopes.get('legacy-2'))?.name).toBe('Envelope');
+  });
+
+  it('leaves an already-fixed envelope untouched', async () => {
+    const { id } = await upsertEnvelope(db, undefined, {
+      name: 'Rent',
+      categoryId: 'cat-a',
+      period: '2026-11',
+      budgetedOriginal: 500,
+      currency: 'USD',
+    });
+
+    await backfillEnvelopeIdentity(db);
+
+    const events = await db.events.where('entityId').equals(id).toArray();
+    expect(events).toHaveLength(1); // just the original create — no redundant backfill update
   });
 });

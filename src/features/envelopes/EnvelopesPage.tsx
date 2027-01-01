@@ -81,7 +81,7 @@ export default function EnvelopesPage() {
       );
     }
   }
-  computedThisPeriod.sort((a, b) => a.envelope.name.localeCompare(b.envelope.name));
+  computedThisPeriod.sort((a, b) => (a.envelope.name ?? '').localeCompare(b.envelope.name ?? ''));
   const assignedThisPeriod = computedThisPeriod.reduce((sum, c) => sum + c.envelope.budgeted, 0);
 
   const previousPeriod = shiftPeriod(period, -1);

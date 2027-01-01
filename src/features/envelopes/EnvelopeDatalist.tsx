@@ -12,7 +12,7 @@ export default function EnvelopeDatalist() {
     <datalist id={ENVELOPE_DATALIST_ID}>
       {series
         ?.slice()
-        .sort((a, b) => a.name.localeCompare(b.name))
+        .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
         .map((e) => <option key={e.seriesId} value={e.name} />)}
     </datalist>
   );

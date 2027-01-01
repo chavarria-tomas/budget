@@ -60,9 +60,14 @@ export function computeAllEnvelopes(
 ): Map<string, EnvelopeComputed> {
   const bySeries = new Map<string, Envelope[]>();
   for (const envelope of envelopes) {
-    const bucket = bySeries.get(envelope.seriesId);
+    // Falls back to the row's own id — a legacy envelope (pre-dating the "envelopes
+    // get their own name/series" redesign) has no seriesId at all until
+    // backfillEnvelopeIdentity fixes it; without this, every such row would bucket
+    // together under one shared `undefined` key instead of staying as distinct series.
+    const seriesId = envelope.seriesId ?? envelope.id;
+    const bucket = bySeries.get(seriesId);
     if (bucket) bucket.push(envelope);
-    else bySeries.set(envelope.seriesId, [envelope]);
+    else bySeries.set(seriesId, [envelope]);
   }
 
   const result = new Map<string, EnvelopeComputed>();

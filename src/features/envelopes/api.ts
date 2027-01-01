@@ -62,6 +62,33 @@ export async function upsertEnvelope(
   return { id: envelopeId, seriesId };
 }
 
+/**
+ * Called once at app startup (see App.tsx) — an envelope row whose last recorded
+ * event predates the "envelopes get their own name" redesign has no `name` or
+ * `seriesId` at all in its materialized object (old event payloads never wrote
+ * those fields; TypeScript's `Envelope` type claims they're always present, but that
+ * was only ever enforced for envelopes created after the redesign). Left alone, that
+ * crashes the very first `.name.localeCompare(...)` anywhere in the app. Backfills
+ * `seriesId` from the row's own id (pre-redesign, a row's identity already was just
+ * itself — there was no cross-period series yet) and `name` from its category's name
+ * (pre-redesign, a category effectively *was* the envelope's name). Same idempotent
+ * "only touches what's actually missing" shape as the other ensure* seed functions —
+ * a no-op on every subsequent launch once a row's been fixed once.
+ */
+export async function backfillEnvelopeIdentity(db: BudgetDB): Promise<void> {
+  const [envelopes, categories] = await Promise.all([db.envelopes.toArray(), db.categories.toArray()]);
+  const categoryNameById = new Map(categories.map((c) => [c.id, c.name]));
+  for (const envelope of envelopes) {
+    if (envelope.name && envelope.seriesId) continue;
+    const fixed: Envelope = {
+      ...envelope,
+      seriesId: envelope.seriesId ?? envelope.id,
+      name: envelope.name ?? categoryNameById.get(envelope.categoryId) ?? 'Envelope',
+    };
+    await appendEvent(db, 'envelope', envelope.id, 'update', fixed);
+  }
+}
+
 /** Retries FX resolution for an envelope budget stuck pending. Returns whether it resolved. */
 export async function retryEnvelopeFx(db: BudgetDB, id: string): Promise<boolean> {
   const envelope = await db.envelopes.get(id);
@@ -84,13 +111,22 @@ export async function listEnvelopeSeries(
   const all = await db.envelopes.toArray();
   const bySeries = new Map<string, Envelope[]>();
   for (const envelope of all) {
-    const bucket = bySeries.get(envelope.seriesId);
+    // Falls back to the row's own id — belt-and-suspenders alongside
+    // backfillEnvelopeIdentity (see above) for a legacy row this device hasn't run
+    // that backfill on yet: without this, every such row would bucket together under
+    // one shared `undefined` key instead of staying as distinct series.
+    const seriesId = envelope.seriesId ?? envelope.id;
+    const bucket = bySeries.get(seriesId);
     if (bucket) bucket.push(envelope);
-    else bySeries.set(envelope.seriesId, [envelope]);
+    else bySeries.set(seriesId, [envelope]);
   }
   return [...bySeries.values()].map((rows) => {
     const latest = rows.reduce((a, b) => (a.period >= b.period ? a : b));
-    return { seriesId: latest.seriesId, name: latest.name, categoryId: latest.categoryId };
+    return {
+      seriesId: latest.seriesId ?? latest.id,
+      name: latest.name ?? 'Envelope',
+      categoryId: latest.categoryId,
+    };
   });
 }
 

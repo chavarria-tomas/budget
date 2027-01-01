@@ -262,7 +262,7 @@ export default function EnvelopeList({
   }
 
   function sortedByName(entries: EnvelopeComputed[]): EnvelopeComputed[] {
-    return entries.slice().sort((a, b) => a.envelope.name.localeCompare(b.envelope.name));
+    return entries.slice().sort((a, b) => (a.envelope.name ?? '').localeCompare(b.envelope.name ?? ''));
   }
 
   // Driven by every category that exists, not just ones with an envelope this period
