@@ -107,4 +107,25 @@ describe('sheetsClient', () => {
     });
     await expect(getValues('token', 'sheet-1', 'Events!A2:J')).rejects.toBeInstanceOf(SheetsApiError);
   });
+
+  it('includes Google\'s own error message in the thrown error, when the response body has one', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: async () => ({ error: { message: 'Unable to parse range: Events!A2:A' } }),
+      }),
+    );
+    await expect(getValues('token', 'sheet-1', 'Events!A2:A')).rejects.toMatchObject({
+      message: 'Sheets API request failed: 400: Unable to parse range: Events!A2:A',
+    });
+  });
+
+  it('falls back to just the status when the error body is not JSON', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => { throw new Error('not json'); } }));
+    await expect(getValues('token', 'sheet-1', 'Events!A2:J')).rejects.toMatchObject({
+      message: 'Sheets API request failed: 500',
+    });
+  });
 });

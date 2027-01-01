@@ -1,5 +1,15 @@
 const SHEETS_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 
+/** Google's own reason for a failing request (e.g. "Unable to parse range: ..."), when the error body parses as JSON. */
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: { message?: string } };
+    return body.error?.message ? `: ${body.error.message}` : '';
+  } catch {
+    return '';
+  }
+}
+
 export class SheetsApiError extends Error {
   status: number;
 
@@ -19,7 +29,7 @@ async function sheetsFetch(accessToken: string, path: string, init?: RequestInit
     },
   });
   if (!res.ok) {
-    throw new SheetsApiError(`Sheets API request failed: ${res.status}`, res.status);
+    throw new SheetsApiError(`Sheets API request failed: ${res.status}${await errorDetail(res)}`, res.status);
   }
   if (res.status === 204) return null;
   return res.json();

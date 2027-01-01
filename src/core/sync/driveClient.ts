@@ -1,5 +1,15 @@
 const DRIVE_BASE = 'https://www.googleapis.com/drive/v3/files';
 
+/** Google's own reason for a failing request, when the error body parses as JSON. */
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: { message?: string } };
+    return body.error?.message ? `: ${body.error.message}` : '';
+  } catch {
+    return '';
+  }
+}
+
 export class DriveApiError extends Error {
   status: number;
 
@@ -20,7 +30,7 @@ export async function deleteDriveFile(accessToken: string, fileId: string): Prom
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok && res.status !== 404) {
-    throw new DriveApiError(`Drive API delete failed: ${res.status}`, res.status);
+    throw new DriveApiError(`Drive API delete failed: ${res.status}${await errorDetail(res)}`, res.status);
   }
 }
 
@@ -39,7 +49,7 @@ export async function findOrCreateFolder(accessToken: string, name: string, pare
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) {
-    throw new DriveApiError(`Drive API folder lookup failed: ${res.status}`, res.status);
+    throw new DriveApiError(`Drive API folder lookup failed: ${res.status}${await errorDetail(res)}`, res.status);
   }
   const data = (await res.json()) as { files?: { id: string }[] };
   if (data.files && data.files.length > 0) return data.files[0].id;
@@ -54,7 +64,7 @@ export async function findOrCreateFolder(accessToken: string, name: string, pare
     }),
   });
   if (!createRes.ok) {
-    throw new DriveApiError(`Drive API folder creation failed: ${createRes.status}`, createRes.status);
+    throw new DriveApiError(`Drive API folder creation failed: ${createRes.status}${await errorDetail(createRes)}`, createRes.status);
   }
   const created = (await createRes.json()) as { id: string };
   return created.id;
@@ -67,7 +77,7 @@ export async function moveFileIntoFolder(accessToken: string, fileId: string, fo
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) {
-    throw new DriveApiError(`Drive API move failed: ${res.status}`, res.status);
+    throw new DriveApiError(`Drive API move failed: ${res.status}${await errorDetail(res)}`, res.status);
   }
 }
 
