@@ -5,6 +5,9 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Changed:** "Add category" now sits right next to "Add envelope" on the Envelopes
+  page, instead of only inside the collapsed "Manage categories" section — creating a
+  bare category no longer requires opening that section first.
 - **Fixed:** Deleting a category in "Manage categories" fired the delete without
   waiting for it, and the "is this actually safe to delete" check only ever lived in
   the UI's disabled-button state — so if that state was even briefly stale, a delete

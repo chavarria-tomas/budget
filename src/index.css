@@ -96,6 +96,11 @@ select {
   margin-bottom: 0.75rem;
 }
 
+.button-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .field-row label {
   min-width: 90px;
   color: var(--ink-muted);

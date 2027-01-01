@@ -242,10 +242,19 @@ export default function EnvelopesPage() {
         (showForm ? (
           envelopeForm
         ) : (
-          <button type="button" onClick={() => setShowForm(true)}>
-            Add envelope
-          </button>
+          <div className="button-row">
+            <button type="button" onClick={() => setShowForm(true)}>
+              Add envelope
+            </button>
+            {!editingCategory && !showCategoryCreate && (
+              <button type="button" onClick={() => setShowCategoryCreate(true)}>
+                Add category
+              </button>
+            )}
+          </div>
         ))}
+
+      {!editing && !editingCategory && showCategoryCreate && categoryCreateForm}
 
       <details className="category-management">
         <summary>Manage categories</summary>
@@ -256,14 +265,6 @@ export default function EnvelopesPage() {
           editingCategoryId={editingCategory?.id}
           editForm={editingCategory ? categoryEditForm : undefined}
         />
-        {!editingCategory &&
-          (showCategoryCreate ? (
-            categoryCreateForm
-          ) : (
-            <button type="button" onClick={() => setShowCategoryCreate(true)}>
-              Add category
-            </button>
-          ))}
       </details>
     </div>
   );
