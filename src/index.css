@@ -679,6 +679,10 @@ a.tile:hover {
 /* Names the category a flat (no sub-categories) list of envelopes belongs to —
    always shown, even for a single envelope, so the grouping is never invisible. */
 .category-heading {
+  margin-bottom: 0.3rem;
+}
+
+.category-heading .top-line {
   display: flex;
   justify-content: space-between;
   align-items: baseline;

@@ -5,6 +5,9 @@ history for full implementation detail.
 
 ## 2027-01-01
 
+- **Added:** A category's heading in the Envelopes list now shows its aggregate spent
+  / budgeted total and a progress bar — summed across every envelope inside it — the
+  same visual treatment an individual envelope row already gets.
 - **Changed:** A category is always shown as a named heading in the Envelopes list
   again — even when it holds just one envelope — instead of disappearing into a bare
   envelope row with no visible category. Editing and deleting a category now happens

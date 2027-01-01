@@ -405,14 +405,31 @@ export default function EnvelopeList({
         </div>
       );
     }
+    // Same aggregate-spend treatment as an individual envelope row (amount + bar) —
+    // just summed across every envelope in the category, so the category's own total
+    // is visible at a glance without opening each envelope underneath it.
+    const totalBudgeted = envelopes.reduce((sum, c) => sum + c.envelope.budgeted, 0);
+    const totalSpent = envelopes.reduce((sum, c) => sum + c.spent, 0);
+    const spendRatio = totalBudgeted > 0 ? totalSpent / totalBudgeted : totalSpent > 0 ? 1 : 0;
+    const barRatio = Math.min(1, Math.max(0, spendRatio));
+    const barColor = spendRatio > 1 ? 'var(--negative)' : 'var(--positive)';
+
     return (
       <div>
         <div className="category-heading">
-          <span className="cat-name">{category.name}</span>
-          <span className="actions">
-            {renderMoveButtons(moveCtx)}
-            {renderEditCategoryButton(category)}
-          </span>
+          <div className="top-line">
+            <span className="cat-name">
+              {category.name}
+              {renderMoveButtons(moveCtx)}
+              {renderEditCategoryButton(category)}
+            </span>
+            <span className="tabular">
+              {money(totalSpent)} / {money(totalBudgeted)}
+            </span>
+          </div>
+          <div className="bar-track">
+            <div className="bar-fill" style={{ width: `${barRatio * 100}%`, background: barColor }} />
+          </div>
         </div>
         <div className="envelope-group">
           {envelopes.map((c) => (
