@@ -312,6 +312,10 @@ select {
   width: 100%;
 }
 
+.typeahead-field {
+  position: relative;
+}
+
 .typeahead-suggestions {
   position: absolute;
   top: calc(100% + 2px);

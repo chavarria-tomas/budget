@@ -5,6 +5,10 @@ history for full implementation detail.
 
 ## 2027-01-02
 
+- **Added:** The Payee field on a transaction now offers a typeahead of payees you've
+  used before — picking one still triggers the usual "suggest last envelope used for
+  this payee" auto-fill. Still plain free text for a payee you haven't used yet.
+
 - **Added:** Tags on a transaction now offer a typeahead of tags you've already used,
   shown as soon as you click into the field and narrowed as you type — still plain
   free text, so a brand-new tag works exactly as before.

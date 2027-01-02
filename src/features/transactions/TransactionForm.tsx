@@ -64,6 +64,8 @@ export default function TransactionForm({
   const [tagDraft, setTagDraft] = useState('');
   const [tagSuggestOpen, setTagSuggestOpen] = useState(false);
   const tagFieldRef = useRef<HTMLDivElement>(null);
+  const [payeeSuggestOpen, setPayeeSuggestOpen] = useState(false);
+  const payeeFieldRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
 
   function addTag(tag: string) {
@@ -83,6 +85,7 @@ export default function TransactionForm({
   useEffect(() => {
     function handlePointerDown(e: MouseEvent) {
       if (tagFieldRef.current && !tagFieldRef.current.contains(e.target as Node)) setTagSuggestOpen(false);
+      if (payeeFieldRef.current && !payeeFieldRef.current.contains(e.target as Node)) setPayeeSuggestOpen(false);
     }
     document.addEventListener('mousedown', handlePointerDown);
     return () => document.removeEventListener('mousedown', handlePointerDown);
@@ -97,6 +100,14 @@ export default function TransactionForm({
     .filter((t) => !tags.includes(t))
     .filter((t) => (tagQuery ? t.toLowerCase().includes(tagQuery) : true))
     .filter((t) => t.toLowerCase() !== tagQuery)
+    .slice(0, 20);
+  const existingPayees = [...new Set(allTransactions.map((t) => t.payee).filter((p): p is string => !!p))].sort(
+    (a, b) => a.localeCompare(b),
+  );
+  const payeeQuery = payee.trim().toLowerCase();
+  const payeeSuggestions = existingPayees
+    .filter((p) => (payeeQuery ? p.toLowerCase().includes(payeeQuery) : true))
+    .filter((p) => p.toLowerCase() !== payeeQuery)
     .slice(0, 20);
   const thisPeriod = currentPeriod();
   const envelopesThisPeriod = useLiveQuery(
@@ -154,11 +165,18 @@ export default function TransactionForm({
 
   // Suggest an envelope from the last time this payee was used — only when there's a
   // single, still-empty split, so it never clobbers something the user already picked.
-  function handlePayeeBlur() {
+  // Takes the payee value explicitly rather than reading the `payee` state, since a
+  // suggestion click sets the payee and wants to suggest from it in the same tick —
+  // reading state here would still see the pre-click value.
+  function suggestEnvelopeFromPayee(payeeValue: string) {
     if (editing || splits.length !== 1 || splits[0].envelopeName.trim()) return;
-    const envelopeId = suggestEnvelopeForPayee(allTransactions ?? [], payee);
+    const envelopeId = suggestEnvelopeForPayee(allTransactions ?? [], payeeValue);
     const envelopeName = envelopeId ? envelopeNameBySeriesId.get(envelopeId) : undefined;
     if (envelopeName) setSplits([{ ...splits[0], envelopeName }]);
+  }
+
+  function handlePayeeBlur() {
+    suggestEnvelopeFromPayee(payee);
   }
 
   const splitTotal = splits.reduce((sum, s) => sum + Math.abs(Number(s.amount) || 0), 0);
@@ -328,13 +346,53 @@ export default function TransactionForm({
 
       <div className="field-row">
         <label htmlFor="tx-payee">Payee</label>
-        <input
-          id="tx-payee"
-          type="text"
-          value={payee}
-          onChange={(e) => setPayee(e.target.value)}
-          onBlur={handlePayeeBlur}
-        />
+        <div className="typeahead-field" ref={payeeFieldRef}>
+          <input
+            id="tx-payee"
+            type="text"
+            value={payee}
+            onChange={(e) => {
+              setPayee(e.target.value);
+              setPayeeSuggestOpen(true);
+            }}
+            onFocus={() => setPayeeSuggestOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setPayeeSuggestOpen(false);
+            }}
+            onBlur={() => {
+              setPayeeSuggestOpen(false);
+              handlePayeeBlur();
+            }}
+            autoComplete="off"
+            role="combobox"
+            aria-expanded={payeeSuggestOpen && payeeSuggestions.length > 0}
+            aria-autocomplete="list"
+          />
+          {payeeSuggestOpen && payeeSuggestions.length > 0 && (
+            <ul className="typeahead-suggestions" role="listbox">
+              {payeeSuggestions.map((name) => (
+                <li key={name}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    // preventDefault keeps the input from blurring before this click
+                    // registers — without it, the outside-click handler above (or a
+                    // plain blur) would close the list first and swallow the tap.
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setPayee(name);
+                      setPayeeSuggestOpen(false);
+                      suggestEnvelopeFromPayee(name);
+                    }}
+                  >
+                    {name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
 
       <div className="field-row">
