@@ -5,6 +5,11 @@ history for full implementation detail.
 
 ## 2027-01-02
 
+- **Changed:** The Transactions page summary now shows "Budgeted this month" instead
+  of "Debit balance", plus two new figures: "Spent today" and a "Daily spend goal" — a
+  recommended daily ceiling (remaining budget divided across the days left this month)
+  that tightens automatically the more of the budget is already spent.
+
 - **Added:** The Payee field on a transaction now offers a typeahead of payees you've
   used before — picking one still triggers the usual "suggest last envelope used for
   this payee" auto-fill. Still plain free text for a payee you haven't used yet.
