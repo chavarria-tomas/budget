@@ -112,6 +112,16 @@ export default function TransactionForm({
 
   function addSplit() {
     setAutoSync(false);
+    if (splits.length === 1) {
+      // Entering multi-envelope mode: the total no longer belongs to any one envelope, so the
+      // lone row's previously-picked envelope/auto-filled amount shouldn't linger as a default —
+      // every row starts blank and the user allocates all of them from scratch.
+      setSplits([
+        { key: crypto.randomUUID(), envelopeName: '', amount: '0' },
+        { key: crypto.randomUUID(), envelopeName: '', amount: '0' },
+      ]);
+      return;
+    }
     setSplits([...splits, { key: crypto.randomUUID(), envelopeName: '', amount: '0' }]);
   }
 
@@ -280,7 +290,7 @@ export default function TransactionForm({
           </div>
         ))}
         <button type="button" onClick={addSplit}>
-          + Split across another envelope
+          {splits.length === 1 ? 'Split across multiple envelopes' : '+ Add another envelope'}
         </button>
         {showAllocationHint && (
           <p className={centsEqual(splitTotal, totalAmount) ? 'hint' : 'form-error'}>

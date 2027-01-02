@@ -3,6 +3,13 @@
 Notable changes to the budget app, newest first. Each entry is user-facing — see git
 history for full implementation detail.
 
+## 2027-01-02
+
+- **Changed:** Splitting a transaction across multiple envelopes ("Split across
+  multiple envelopes", was "Split across another envelope") now starts every
+  envelope blank — the total no longer defaults onto whichever envelope you'd
+  already picked before splitting, since it's no longer any one envelope's amount.
+
 ## 2027-01-01
 
 - **Fixed:** The "Spending vs budget" report let a "money in" transaction (a refund
