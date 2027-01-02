@@ -57,6 +57,9 @@ export default function EnvelopeForm({
   const [addRecurring, setAddRecurring] = useState(false);
   const [recurringPayee, setRecurringPayee] = useState('');
   const [recurringAmount, setRecurringAmount] = useState('');
+  // A budgeted envelope is overwhelmingly a bill/payment, so money-out is the default —
+  // same toggle as RecurringForm, so the magnitude-only amount field never needs a sign.
+  const [recurringDirection, setRecurringDirection] = useState<'out' | 'in'>('out');
   const [recurringInterval, setRecurringInterval] = useState('1');
   const [recurringUnit, setRecurringUnit] = useState<RecurringRule['frequency']['unit']>('month');
   const [recurringNextDue, setRecurringNextDue] = useState(`${period}-01`);
@@ -110,10 +113,11 @@ export default function EnvelopeForm({
 
     // Validated before any writes, so a bad recurring field never leaves the envelope
     // half-saved with no matching rule.
-    const recurringAmountNum = Number(recurringAmount);
+    const recurringMagnitude = Math.abs(Number(recurringAmount));
+    const recurringAmountNum = recurringMagnitude * (recurringDirection === 'out' ? -1 : 1);
     const recurringIntervalNum = Number(recurringInterval);
     if (!editing && addRecurring) {
-      if (!Number.isFinite(recurringAmountNum) || recurringAmountNum === 0) {
+      if (!Number.isFinite(recurringMagnitude) || recurringMagnitude === 0) {
         setError('Enter a non-zero amount for the recurring transaction.');
         return;
       }
@@ -315,17 +319,36 @@ export default function EnvelopeForm({
                 onChange={(e) => setRecurringPayee(e.target.value)}
               />
             </div>
-            <div className="field-row">
-              <label htmlFor="env-rec-amount">
-                Amount <span className="hint">(negative for money out)</span>
+            <div className="field-row direction-toggle" role="radiogroup" aria-label="Money direction">
+              <label className={recurringDirection === 'out' ? 'direction-option-selected' : 'direction-option'}>
+                <input
+                  type="radio"
+                  name="env-rec-direction"
+                  checked={recurringDirection === 'out'}
+                  onChange={() => setRecurringDirection('out')}
+                />
+                Money out
               </label>
+              <label className={recurringDirection === 'in' ? 'direction-option-selected' : 'direction-option'}>
+                <input
+                  type="radio"
+                  name="env-rec-direction"
+                  checked={recurringDirection === 'in'}
+                  onChange={() => setRecurringDirection('in')}
+                />
+                Money in
+              </label>
+            </div>
+            <div className="field-row">
+              <label htmlFor="env-rec-amount">Amount</label>
               <input
                 id="env-rec-amount"
                 type="number"
                 step="0.01"
+                min="0"
                 value={recurringAmount}
                 onChange={(e) => setRecurringAmount(e.target.value)}
-                placeholder="-50.00"
+                placeholder="50.00"
               />
             </div>
             <div className="field-row">
@@ -369,7 +392,7 @@ export default function EnvelopeForm({
               onClick={() => {
                 setAddRecurring(true);
                 const base = hasTarget && isYearly ? monthlyContribution : Number(budgeted) || 0;
-                if (!recurringAmount && base > 0) setRecurringAmount(String(-base));
+                if (!recurringAmount && base > 0) setRecurringAmount(String(base));
               }}
             >
               + Set up a recurring transaction for this envelope too

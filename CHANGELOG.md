@@ -5,6 +5,11 @@ history for full implementation detail.
 
 ## 2027-01-02
 
+- **Changed:** Recurring transactions (on the Recurring page and the "set up a
+  recurring transaction" shortcut in the envelope form) now use a Money
+  out/Money in toggle instead of requiring a minus sign for payments — the
+  amount field always takes a plain positive number.
+
 - **Changed:** The split-allocation hint on a transaction now shows how much is
   left to allocate (or how much you're over by) instead of "Allocated $X of $Y" —
   no more doing the subtraction yourself while filling in rows.

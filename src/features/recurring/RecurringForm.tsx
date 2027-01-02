@@ -24,7 +24,12 @@ interface RecurringFormProps {
 export default function RecurringForm({ editing, editingEnvelopeName, onDone, defaultCurrency }: RecurringFormProps) {
   const [payee, setPayee] = useState(editing?.payee ?? '');
   const [envelopeName, setEnvelopeName] = useState(editingEnvelopeName ?? '');
-  const [amount, setAmount] = useState(editing ? String(editing.amountOriginal) : '');
+  const [amount, setAmount] = useState(editing ? String(Math.abs(editing.amountOriginal)) : '');
+  // Money out (a bill/payment) is the common case for a recurring rule, so the toggle
+  // defaults there — same pattern as TransactionForm's direction toggle.
+  const [direction, setDirection] = useState<'out' | 'in'>(
+    editing ? (editing.amountOriginal < 0 ? 'out' : 'in') : 'out',
+  );
   const [currency, setCurrency] = useState(editing?.currency ?? defaultCurrency);
   const [interval, setInterval] = useState(String(editing?.frequency.interval ?? 1));
   const [unit, setUnit] = useState<RecurringRule['frequency']['unit']>(editing?.frequency.unit ?? 'month');
@@ -42,12 +47,13 @@ export default function RecurringForm({ editing, editingEnvelopeName, onDone, de
     e.preventDefault();
     setError(null);
 
-    const amountOriginal = Number(amount);
+    const magnitude = Math.abs(Number(amount));
     const intervalNum = Number(interval);
-    if (!Number.isFinite(amountOriginal) || amountOriginal === 0) {
+    if (!Number.isFinite(magnitude) || magnitude === 0) {
       setError('Enter a non-zero amount.');
       return;
     }
+    const amountOriginal = magnitude * (direction === 'out' ? -1 : 1);
     if (!Number.isInteger(intervalNum) || intervalNum <= 0) {
       setError('Enter a positive whole-number interval.');
       return;
@@ -84,17 +90,37 @@ export default function RecurringForm({ editing, editingEnvelopeName, onDone, de
         <EnvelopePicker id="rec-category" value={envelopeName} onChange={setEnvelopeName} />
       </div>
 
-      <div className="field-row">
-        <label htmlFor="rec-amount">
-          Amount <span className="hint">(negative for money out)</span>
+      <div className="field-row direction-toggle" role="radiogroup" aria-label="Money direction">
+        <label className={direction === 'out' ? 'direction-option-selected' : 'direction-option'}>
+          <input
+            type="radio"
+            name="rec-direction"
+            checked={direction === 'out'}
+            onChange={() => setDirection('out')}
+          />
+          Money out
         </label>
+        <label className={direction === 'in' ? 'direction-option-selected' : 'direction-option'}>
+          <input
+            type="radio"
+            name="rec-direction"
+            checked={direction === 'in'}
+            onChange={() => setDirection('in')}
+          />
+          Money in
+        </label>
+      </div>
+
+      <div className="field-row">
+        <label htmlFor="rec-amount">Amount</label>
         <input
           id="rec-amount"
           type="number"
           step="0.01"
+          min="0"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          placeholder="-15.99"
+          placeholder="15.99"
           required
         />
         <input
