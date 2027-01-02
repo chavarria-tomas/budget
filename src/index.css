@@ -525,6 +525,23 @@ select {
   margin-top: 0.75rem;
 }
 
+/* Collapsed by default, out of the way of the primary controls above it — for
+   supplementary context (privacy/security caveats, etc.) that matters but shouldn't
+   compete with what someone opened the section to actually do. */
+.disclosure-note {
+  margin-top: 1.25rem;
+}
+
+.disclosure-note summary {
+  cursor: pointer;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+}
+
+.disclosure-note p {
+  margin-top: 0.5rem;
+}
+
 .projection-summary {
   display: flex;
   gap: 2rem;

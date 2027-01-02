@@ -87,12 +87,6 @@ export default function SyncSettings() {
   return (
     <div>
       <h2>Google Sheets sync</h2>
-      <p className="hint">
-        Your full transaction history — payees, notes, amounts — is stored as plain, unencrypted text in the
-        connected spreadsheet and in any backups (a "Budget App" folder in your Drive). Deleting something in the
-        app doesn't retroactively scrub it from there — it can still exist in the spreadsheet's Archive tab(s) or in
-        an already-taken backup. Anyone with access to that spreadsheet or Drive folder can read it.
-      </p>
 
       {!status.connected && (
         <div className="field-row">
@@ -181,6 +175,16 @@ export default function SyncSettings() {
       )}
 
       {error && <p className="form-error">{error}</p>}
+
+      <details className="disclosure-note">
+        <summary>About your data & privacy</summary>
+        <p className="hint">
+          Your full transaction history — payees, notes, amounts — is stored as plain, unencrypted text in the
+          connected spreadsheet and in any backups (a "Budget App" folder in your Drive). Deleting something in the
+          app doesn't retroactively scrub it from there — it can still exist in the spreadsheet's Archive tab(s) or
+          in an already-taken backup. Anyone with access to that spreadsheet or Drive folder can read it.
+        </p>
+      </details>
     </div>
   );
 }
