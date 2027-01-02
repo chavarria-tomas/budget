@@ -5,6 +5,10 @@ history for full implementation detail.
 
 ## 2027-01-02
 
+- **Added:** Tags on a transaction now offer a typeahead of tags you've already used,
+  shown as soon as you click into the field and narrowed as you type — still plain
+  free text, so a brand-new tag works exactly as before.
+
 - **Added:** A `PRIVACY.md` (linked from the README) spelling out exactly what's
   stored where, what Google Sheets sync does and doesn't protect, and the PIN lock's
   actual scope.

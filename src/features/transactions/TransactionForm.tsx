@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../core/db';
 import { todayISO, currentPeriod } from '../../core/period';
@@ -62,19 +62,42 @@ export default function TransactionForm({
   );
   const [tags, setTags] = useState<string[]>(editing?.tags ?? []);
   const [tagDraft, setTagDraft] = useState('');
+  const [tagSuggestOpen, setTagSuggestOpen] = useState(false);
+  const tagFieldRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
 
-  function addTagFromDraft() {
-    const trimmed = tagDraft.trim();
-    if (trimmed && !tags.includes(trimmed)) setTags([...tags, trimmed]);
+  function addTag(tag: string) {
+    if (tag && !tags.includes(tag)) setTags([...tags, tag]);
     setTagDraft('');
+    setTagSuggestOpen(false);
+  }
+
+  function addTagFromDraft() {
+    addTag(tagDraft.trim());
   }
 
   function removeTag(tag: string) {
     setTags(tags.filter((t) => t !== tag));
   }
 
+  useEffect(() => {
+    function handlePointerDown(e: MouseEvent) {
+      if (tagFieldRef.current && !tagFieldRef.current.contains(e.target as Node)) setTagSuggestOpen(false);
+    }
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, []);
+
   const allTransactions = useLiveQuery(() => db.transactions.toArray(), [], []);
+  const existingTags = [...new Set(allTransactions.flatMap((t) => t.tags ?? []))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const tagQuery = tagDraft.trim().toLowerCase();
+  const tagSuggestions = existingTags
+    .filter((t) => !tags.includes(t))
+    .filter((t) => (tagQuery ? t.toLowerCase().includes(tagQuery) : true))
+    .filter((t) => t.toLowerCase() !== tagQuery)
+    .slice(0, 20);
   const thisPeriod = currentPeriod();
   const envelopesThisPeriod = useLiveQuery(
     () => db.envelopes.where('period').equals(thisPeriod).toArray(),
@@ -330,27 +353,57 @@ export default function TransactionForm({
               </button>
             </span>
           ))}
-          <input
-            id="tx-tag-input"
-            type="text"
-            value={tagDraft}
-            onChange={(e) => {
-              if (e.target.value.endsWith(',')) {
-                setTagDraft(e.target.value.slice(0, -1));
-                addTagFromDraft();
-              } else {
-                setTagDraft(e.target.value);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                addTagFromDraft();
-              }
-            }}
-            onBlur={addTagFromDraft}
-            placeholder="Add a tag, press Enter"
-          />
+          <div className="tag-input-wrap" ref={tagFieldRef}>
+            <input
+              id="tx-tag-input"
+              type="text"
+              value={tagDraft}
+              onChange={(e) => {
+                if (e.target.value.endsWith(',')) {
+                  setTagDraft(e.target.value.slice(0, -1));
+                  addTagFromDraft();
+                } else {
+                  setTagDraft(e.target.value);
+                }
+                setTagSuggestOpen(true);
+              }}
+              onFocus={() => setTagSuggestOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addTagFromDraft();
+                } else if (e.key === 'Escape') {
+                  setTagSuggestOpen(false);
+                }
+              }}
+              onBlur={addTagFromDraft}
+              placeholder="Add a tag, press Enter"
+              autoComplete="off"
+              role="combobox"
+              aria-expanded={tagSuggestOpen && tagSuggestions.length > 0}
+              aria-autocomplete="list"
+            />
+            {tagSuggestOpen && tagSuggestions.length > 0 && (
+              <ul className="typeahead-suggestions" role="listbox">
+                {tagSuggestions.map((tag) => (
+                  <li key={tag}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      // preventDefault keeps the input from blurring before this click
+                      // registers — without it, the outside-click handler above (or a
+                      // plain blur) would close the list first and swallow the tap.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => addTag(tag)}
+                    >
+                      {tag}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </div>
 

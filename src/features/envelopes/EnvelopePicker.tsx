@@ -78,7 +78,7 @@ export default function EnvelopePicker({ value, onChange, id, priorityNames }: E
         aria-autocomplete="list"
       />
       {open && suggestions.length > 0 && (
-        <ul className="envelope-picker-suggestions" role="listbox">
+        <ul className="typeahead-suggestions" role="listbox">
           {suggestions.map((name) => (
             <li key={name}>
               <button
