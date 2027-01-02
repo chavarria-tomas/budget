@@ -294,7 +294,11 @@ export default function TransactionForm({
         </button>
         {showAllocationHint && (
           <p className={centsEqual(splitTotal, totalAmount) ? 'hint' : 'form-error'}>
-            Allocated ${splitTotal.toFixed(2)} of ${totalAmount.toFixed(2)}
+            {centsEqual(splitTotal, totalAmount)
+              ? 'Fully allocated'
+              : totalAmount - splitTotal > 0
+                ? `$${(totalAmount - splitTotal).toFixed(2)} left to allocate`
+                : `$${(splitTotal - totalAmount).toFixed(2)} over — reduce a split`}
           </p>
         )}
       </div>

@@ -5,6 +5,10 @@ history for full implementation detail.
 
 ## 2027-01-02
 
+- **Changed:** The split-allocation hint on a transaction now shows how much is
+  left to allocate (or how much you're over by) instead of "Allocated $X of $Y" —
+  no more doing the subtraction yourself while filling in rows.
+
 - **Changed:** Splitting a transaction across multiple envelopes ("Split across
   multiple envelopes", was "Split across another envelope") now starts every
   envelope blank — the total no longer defaults onto whichever envelope you'd
