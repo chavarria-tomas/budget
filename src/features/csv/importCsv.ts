@@ -1,4 +1,4 @@
-import { parseCsv } from './csvFormat';
+import { parseCsv, unescapeSpreadsheetFormula } from './csvFormat';
 import type { BudgetDB } from '../../core/db/schema';
 import { listEnvelopeSeries } from '../envelopes/api';
 import { UNCATEGORIZED_ENVELOPE_SERIES_ID } from '../categories/constants';
@@ -67,7 +67,7 @@ export async function importTransactionsFromCsv(db: BudgetDB, csvText: string): 
 
       const splits: TransactionSplitInput[] = [];
       for (const row of groupRows) {
-        const envelopeName = row[envelopeCol]?.trim();
+        const envelopeName = unescapeSpreadsheetFormula(row[envelopeCol] ?? '').trim();
         const splitAmount = Number(row[splitAmountCol]);
         if (!envelopeName) throw new Error('missing envelope');
         if (!Number.isFinite(splitAmount)) throw new Error('invalid split amount');
@@ -76,7 +76,9 @@ export async function importTransactionsFromCsv(db: BudgetDB, csvText: string): 
       }
 
       const isTransfer = isTransferCol !== -1 && first[isTransferCol]?.toLowerCase() === 'true';
-      const transferAccountName = transferAccountCol !== -1 ? first[transferAccountCol] : '';
+      const transferAccountName = unescapeSpreadsheetFormula(
+        transferAccountCol !== -1 ? (first[transferAccountCol] ?? '') : '',
+      );
       const transferAccountId = isTransfer ? accountIdByName.get(transferAccountName) : undefined;
 
       const amountOriginal = Number(first[amountCol]);
@@ -84,8 +86,8 @@ export async function importTransactionsFromCsv(db: BudgetDB, csvText: string): 
 
       await createTransaction(db, {
         date,
-        payee: payeeCol !== -1 ? first[payeeCol] || undefined : undefined,
-        notes: notesCol !== -1 ? first[notesCol] || undefined : undefined,
+        payee: payeeCol !== -1 ? unescapeSpreadsheetFormula(first[payeeCol] ?? '') || undefined : undefined,
+        notes: notesCol !== -1 ? unescapeSpreadsheetFormula(first[notesCol] ?? '') || undefined : undefined,
         amountOriginal,
         currency: currencyCol !== -1 ? first[currencyCol] || 'USD' : 'USD',
         splits,

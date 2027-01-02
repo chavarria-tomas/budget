@@ -5,6 +5,22 @@ history for full implementation detail.
 
 ## 2027-01-02
 
+- **Security:** Exported CSV files (payee, notes, envelope, and account names) are now
+  protected against "CSV injection" — a field starting with `=`, `+`, `-`, `@`, or a
+  tab no longer becomes a live formula when the file is later opened in Excel/Sheets.
+  Re-importing the app's own export still recovers the original text exactly.
+
+- **Security:** "Disconnect" in Sync settings now revokes the Google OAuth grant with
+  Google itself, not just locally — it no longer stays listed under the Google
+  Account's "Third-party apps with access" page after disconnecting in-app.
+
+- **Security:** Added a Content-Security-Policy to the app, scoped to exactly the
+  origins it actually talks to — hardens against any future script-injection bug.
+
+- **Changed:** The "Delete all transaction history" confirmation now accurately
+  describes what it does when syncing to Google Sheets — the data can still exist in
+  that spreadsheet's Archive tab(s) or in earlier backups, which this doesn't touch.
+
 - **Changed:** Recurring transactions (on the Recurring page and the "set up a
   recurring transaction" shortcut in the envelope form) now use a Money
   out/Money in toggle instead of requiring a minus sign for payments — the

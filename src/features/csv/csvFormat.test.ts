@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { serializeRow, serializeCsv, parseCsv } from './csvFormat';
+import {
+  serializeRow,
+  serializeCsv,
+  parseCsv,
+  escapeSpreadsheetFormula,
+  unescapeSpreadsheetFormula,
+} from './csvFormat';
 
 describe('serializeRow', () => {
   it('leaves plain fields unquoted', () => {
@@ -16,6 +22,43 @@ describe('serializeRow', () => {
 
   it('quotes a field containing a newline', () => {
     expect(serializeRow(['line one\nline two'])).toBe('"line one\nline two"');
+  });
+});
+
+describe('escapeSpreadsheetFormula', () => {
+  it.each(['=cmd|calc', '+1+1', '-2+2', '@SUM(A1)', '\ttabbed'])(
+    'prefixes a leading-risky field %s with an apostrophe',
+    (field) => {
+      expect(escapeSpreadsheetFormula(field)).toBe(`'${field}`);
+    },
+  );
+
+  it('leaves an ordinary field untouched', () => {
+    expect(escapeSpreadsheetFormula('Whole Foods')).toBe('Whole Foods');
+  });
+
+  it('leaves an empty field untouched', () => {
+    expect(escapeSpreadsheetFormula('')).toBe('');
+  });
+});
+
+describe('unescapeSpreadsheetFormula', () => {
+  it('strips the apostrophe escapeSpreadsheetFormula added', () => {
+    expect(unescapeSpreadsheetFormula("'=cmd|calc")).toBe('=cmd|calc');
+  });
+
+  it('leaves a field with no risky character after the apostrophe untouched', () => {
+    expect(unescapeSpreadsheetFormula("'tis the season")).toBe("'tis the season");
+  });
+
+  it('leaves an ordinary field untouched', () => {
+    expect(unescapeSpreadsheetFormula('Whole Foods')).toBe('Whole Foods');
+  });
+
+  it('round-trips every risky-leading-character case', () => {
+    for (const field of ['=cmd|calc', '+1+1', '-2+2', '@SUM(A1)', '\ttabbed']) {
+      expect(unescapeSpreadsheetFormula(escapeSpreadsheetFormula(field))).toBe(field);
+    }
   });
 });
 

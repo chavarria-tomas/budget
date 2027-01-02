@@ -1,4 +1,4 @@
-import { serializeCsv } from './csvFormat';
+import { serializeCsv, escapeSpreadsheetFormula } from './csvFormat';
 import type { Transaction } from '../transactions/types';
 
 const HEADER = [
@@ -28,14 +28,14 @@ export function transactionsToCsv(
       rows.push([
         tx.id,
         tx.date,
-        tx.payee ?? '',
-        tx.notes ?? '',
+        escapeSpreadsheetFormula(tx.payee ?? ''),
+        escapeSpreadsheetFormula(tx.notes ?? ''),
         tx.currency,
         String(tx.amountOriginal),
-        envelopeNameBySeriesId.get(split.envelopeId) ?? '',
+        escapeSpreadsheetFormula(envelopeNameBySeriesId.get(split.envelopeId) ?? ''),
         String(split.amountOriginal),
         String(tx.isTransfer),
-        (tx.transferAccountId && accountNameById.get(tx.transferAccountId)) || '',
+        escapeSpreadsheetFormula((tx.transferAccountId && accountNameById.get(tx.transferAccountId)) || ''),
       ]);
     }
   }

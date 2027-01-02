@@ -2,6 +2,27 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!--
+      GitHub Pages can't set response headers, so this is the only place a CSP can live.
+      Scoped to exactly the origins this app actually talks to (see googleAuth.ts,
+      googlePicker.ts, sheetsClient.ts, driveClient.ts, and the FX lookup in core/fx) —
+      script-src/connect-src are the security-relevant directives here; style-src needs
+      'unsafe-inline' because React's inline `style` props render as inline style
+      attributes, which is a much lower-severity surface than script injection.
+      frame-src allows docs.google.com for the Google Picker's iframe overlay.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self';
+        script-src 'self' https://accounts.google.com https://apis.google.com;
+        style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+        font-src 'self' https://fonts.gstatic.com;
+        img-src 'self';
+        connect-src 'self' https://accounts.google.com https://apis.google.com https://sheets.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://api.frankfurter.dev;
+        frame-src https://docs.google.com;
+        base-uri 'self';
+        form-action 'self';"
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />

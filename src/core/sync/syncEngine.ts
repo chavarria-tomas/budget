@@ -1,5 +1,5 @@
 import type { BudgetDB } from '../db/schema';
-import { getAccessToken, clearToken, AuthError } from './googleAuth';
+import { getAccessToken, clearToken, revokeToken, AuthError } from './googleAuth';
 import { createSpreadsheet, getSpreadsheetTitle, ensureSheetExists, ensureEventsHeader } from './sheetsClient';
 import { moveIntoAppFolder } from './driveClient';
 import { pushPendingEvents, countPendingEvents } from './pushEngine';
@@ -188,6 +188,9 @@ export async function connectExisting(db: BudgetDB, spreadsheetId: string): Prom
 
 export async function disconnect(db: BudgetDB): Promise<void> {
   await db.meta.bulkDelete([SPREADSHEET_ID_KEY, SPREADSHEET_TITLE_KEY, CURSOR_KEY]);
+  // Revoked with Google itself before being forgotten locally — otherwise the
+  // drive.file grant stays listed as active on the user's Google Account indefinitely.
+  await revokeToken();
   clearToken();
   setStatus({
     connected: false,

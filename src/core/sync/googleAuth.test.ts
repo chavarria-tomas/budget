@@ -92,3 +92,42 @@ describe('token persistence across a page reload', () => {
     expect(fakeStore.has('googleAccessToken')).toBe(false);
   });
 });
+
+describe('revokeToken', () => {
+  it('asks Google to revoke the current access token', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+    const { getAccessToken, revokeToken } = await import('./googleAuth');
+    nextResponse = { access_token: 'tok-abc', expires_in: 3600 };
+    await getAccessToken({ interactive: false });
+
+    await revokeToken();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://oauth2.googleapis.com/revoke?token=tok-abc',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('is a no-op when there is no current token', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { revokeToken } = await import('./googleAuth');
+
+    await revokeToken();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not throw when the revoke request itself fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockRejectedValue(new Error('network down')),
+    );
+    const { getAccessToken, revokeToken } = await import('./googleAuth');
+    nextResponse = { access_token: 'tok-abc', expires_in: 3600 };
+    await getAccessToken({ interactive: false });
+
+    await expect(revokeToken()).resolves.toBeUndefined();
+  });
+});

@@ -20,6 +20,7 @@ import * as backupEngine from '../backup/backupEngine';
 vi.mock('./googleAuth', () => ({
   getAccessToken: vi.fn(),
   clearToken: vi.fn(),
+  revokeToken: vi.fn(),
   AuthError: class AuthError extends Error {},
 }));
 vi.mock('./sheetsClient', () => ({
@@ -193,6 +194,7 @@ describe('disconnect', () => {
     expect(getSyncStatus().connected).toBe(false);
     expect(await db.meta.get('sheetsSpreadsheetId')).toBeUndefined();
     expect(googleAuth.clearToken).toHaveBeenCalled();
+    expect(googleAuth.revokeToken).toHaveBeenCalled();
   });
 });
 

@@ -152,6 +152,36 @@ describe('CSV export/import round-trip', () => {
     expect(imported.notes).toBe('said "hello"\nsecond line');
   });
 
+  it('neutralizes a formula-injection payee/note on export, then recovers the original text on re-import', async () => {
+    await seedAccounts();
+    const envelopeId = await makeEnvelope(db, 'Dining');
+    await createTransaction(db, {
+      date: '2026-01-15',
+      payee: '=HYPERLINK("http://evil.example/",A1)',
+      notes: '@SUM(A1:A99)',
+      amountOriginal: -20,
+      currency: 'USD',
+      splits: [{ envelopeId, amountOriginal: -20 }],
+      isTransfer: false,
+    });
+
+    const envelopeNameBySeriesId = new Map([[envelopeId, 'Dining']]);
+    const csv = transactionsToCsv(await db.transactions.toArray(), envelopeNameBySeriesId, new Map());
+
+    // Neither risky field reaches the CSV with a live leading formula character.
+    expect(csv).not.toMatch(/,=HYPERLINK/);
+    expect(csv).toContain("'=HYPERLINK");
+    expect(csv).toContain("'@SUM(A1:A99)");
+
+    const freshDb = new BudgetDB(`test-csv-import-${dbCounter++}`);
+    await makeEnvelope(freshDb, 'Dining');
+    const result = await importTransactionsFromCsv(freshDb, csv);
+    expect(result.imported).toBe(1);
+    const [imported] = await freshDb.transactions.toArray();
+    expect(imported.payee).toBe('=HYPERLINK("http://evil.example/",A1)');
+    expect(imported.notes).toBe('@SUM(A1:A99)');
+  });
+
   it('falls back to the Uncategorized envelope when the name has no match in the target db', async () => {
     const csv = [
       'id,date,payee,notes,currency,amountOriginal,envelopeName,splitAmountOriginal,isTransfer,transferAccountName',

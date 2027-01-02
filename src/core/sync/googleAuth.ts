@@ -196,3 +196,20 @@ export function clearToken(): void {
   tokenState = null;
   writeStoredToken(null);
 }
+
+/**
+ * Revokes the current access token with Google itself, not just forgetting it locally —
+ * without this, "Disconnect" left the drive.file grant listed under the user's Google
+ * Account "Third-party apps with access" page indefinitely. Best-effort: a failed revoke
+ * (e.g. already-expired token, offline) still proceeds to clear local state in the caller,
+ * same as before this existed — the user can always revoke manually as a fallback.
+ */
+export async function revokeToken(): Promise<void> {
+  const token = tokenState?.accessToken;
+  if (!token) return;
+  try {
+    await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: 'POST' });
+  } catch {
+    // ignored — best-effort, see doc comment above
+  }
+}

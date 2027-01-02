@@ -50,7 +50,7 @@ export default function DangerZone() {
       <ConfirmDialog
         open={confirming}
         title="Delete all transaction history?"
-        message={`This permanently deletes all ${count ?? 0} transactions on every synced device. Envelopes, categories, accounts, and recurring rules are kept as-is. This can't be undone.`}
+        message={`This removes all ${count ?? 0} transactions from the app on every synced device, for good — there's no undo inside the app. If you sync to Google Sheets: this doesn't erase the history already written there. Past transactions can still exist in that spreadsheet's Archive tab(s) and in any backup copies already taken — delete those directly in Google Sheets/Drive if you need them gone for good. Envelopes, categories, accounts, and recurring rules are kept as-is.`}
         confirmLabel="Delete all transactions"
         onConfirm={handleConfirm}
         onCancel={() => setConfirming(false)}
