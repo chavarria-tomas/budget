@@ -5,6 +5,15 @@ history for full implementation detail.
 
 ## 2027-01-02
 
+- **Added:** A `PRIVACY.md` (linked from the README) spelling out exactly what's
+  stored where, what Google Sheets sync does and doesn't protect, and the PIN lock's
+  actual scope.
+
+- **Changed:** Settings now explains, right where it's relevant, that the PIN lock is
+  a screen lock rather than encryption, and that Google Sheets sync stores your full
+  history as plain text (including in Archive tabs and backups that deletion doesn't
+  reach).
+
 - **Security:** Exported CSV files (payee, notes, envelope, and account names) are now
   protected against "CSV injection" — a field starting with `=`, `+`, `-`, `@`, or a
   tab no longer becomes a live formula when the file is later opened in Excel/Sheets.

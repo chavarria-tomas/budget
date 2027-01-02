@@ -1,5 +1,8 @@
 # React + TypeScript + Vite
 
+See [PRIVACY.md](./PRIVACY.md) for how this app handles your data — what's stored where, what Google Sheets sync
+does and doesn't protect, and the PIN lock's actual scope.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

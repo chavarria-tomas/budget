@@ -91,6 +91,11 @@ export default function PinSettings() {
   return (
     <div>
       <h2>App lock</h2>
+      <p className="hint">
+        This is a screen lock, not encryption — it hides the app behind a PIN on open, but your data itself isn't
+        encrypted on this device, and background sync can still run while locked. It stops someone glancing at your
+        screen, not someone with direct access to the device's storage.
+      </p>
       {message && <p className="hint">{message}</p>}
 
       {mode === 'view' && (
